@@ -1,24 +1,15 @@
+// View 2: threshold-crossing map. Linked to the timeline (year) and the place view (click to pin).
 (function () {
-  const D = CROSSING;
-  const FIRST = 2000, LAST = 2100;      // matplotlib vmin / vmax
-  const NEVER = "#bbbbbb";              // gray = never reaches the threshold by 2100
-  const ALREADY = "#4a1486";            // purple = already past the threshold in 2000
-
-  // ---- grid geometry -------------------------------------------------------
-  // Work out the grid from the data itself so lat/lon can never disagree with the grids.
-  const nCells = Object.values(D.scenarios[0].grids)[0].length;
-  const nLat = Math.round(Math.sqrt(nCells / 2)), nLon = nLat * 2;
-  if (nLat * nLon !== nCells) throw new Error("grid size " + nCells + " is not a 2:1 lat/lon grid");
-  const STEP = 180 / nLat;                                   // 1 for 180x360, 5 for 36x72
-  const lat = d3.range(nLat).map(i => -90 + STEP / 2 + i * STEP);
-  const lon = d3.range(nLon).map(i => -180 + STEP / 2 + i * STEP);
-  if (D.lat.length !== nLat) console.warn(
-    `crossing_data.js lat/lon are ${D.lat.length}x${D.lon.length} but the grids hold ${nCells} cells ` +
-    `(${nLat}x${nLon}). Re-run the export cell in the notebook; using the grid size for now.`);
+  const A = APP, { FIRST, LAST, nLat, nLon, nCells } = Object.assign({ nCells: APP.nLat * APP.nLon }, APP);
+  const D = A.D;
+  const NEVER = "#bbbbbb";       // gray = never reaches the threshold by 2100
+  const ALREADY = "#4a1486";     // purple = already past the threshold in 2000
+  const notYet = () => matchMedia("(prefers-color-scheme: dark)").matches ? "#2a2a31" : "#eeeeee";
 
   // YlOrRd_r over 2001-2100: early = dark red, late = pale yellow
   const ramp = d3.scaleSequential(d3.interpolateYlOrRd).domain([LAST, FIRST + 1]).clamp(true);
-  const colorOf = v => v == null ? NEVER : v <= FIRST ? ALREADY : ramp(v);
+  // colour lookup table by year: painting 65k cells per frame must not parse colour strings
+  const lut = d3.range(FIRST, LAST + 1).map(y => d3.rgb(y <= FIRST ? ALREADY : ramp(y)));
 
   // ---- layout --------------------------------------------------------------
   const m = { top: 8, right: 16, bottom: 120, left: 56 };
@@ -34,30 +25,30 @@
 
   const plot = g.append("g").attr("clip-path", "url(#clip)").attr("class", "zoomable");
   const zoomG = plot.append("g");
-  // ONE raster image holding two copies of the world side by side, so panning can loop
-  // (two separate <image> elements leave a hairline gap between them at fractional offsets)
+  // ONE raster holding two copies of the world side by side so panning can loop
   const imgs = zoomG.append("image")
     .attr("x", 0).attr("y", 0).attr("width", 2 * mapW).attr("height", mapH)
-    .attr("preserveAspectRatio", "none")
-    .style("image-rendering", "pixelated");
-  // transparent rect on top to catch the mouse
+    .attr("preserveAspectRatio", "none").style("image-rendering", "pixelated");
   const hit = plot.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "none")
     .attr("pointer-events", "all");
+  const pinG = plot.append("g").attr("pointer-events", "none");
 
   const off = document.createElement("canvas");
   off.width = 2 * nLon; off.height = nLat;
   const octx = off.getContext("2d");
-  function paint(grid) {
+  function paint(grid, year) {
     const img = octx.createImageData(nLon, nLat);
+    const ny = d3.rgb(notYet());
+    const nv = d3.rgb(NEVER);
     for (let i = 0; i < nCells; i++) {
-      // grid row 0 is the southernmost latitude; image row 0 must be the northernmost
       const r = Math.floor(i / nLon), c = i % nLon;
-      const o = ((nLat - 1 - r) * nLon + c) * 4;
-      const col = d3.rgb(colorOf(grid[i]));
+      const o = ((nLat - 1 - r) * nLon + c) * 4;       // grid row 0 = south; image row 0 = north
+      const v = grid[i];
+      const col = v == null ? (year >= LAST ? nv : ny) : v > year ? ny : lut[v - FIRST];
       img.data[o] = col.r; img.data[o + 1] = col.g; img.data[o + 2] = col.b; img.data[o + 3] = 255;
     }
     octx.putImageData(img, 0, 0);
-    octx.putImageData(img, nLon, 0);          // second copy of the world
+    octx.putImageData(img, nLon, 0);
     imgs.attr("href", off.toDataURL());
   }
 
@@ -76,10 +67,10 @@
   g.append("text").attr("class", "label").attr("transform", `translate(-42,${mapH / 2}) rotate(-90)`)
     .attr("text-anchor", "middle").text("Latitude");
 
-  // ---- horizontal colorbar (2001-2100) with the two special swatches -------
+  // ---- horizontal colorbar (2001-2100) with the special swatches -----------
   const lg = g.append("g").attr("transform", `translate(0,${mapH + 56})`);
   const barX = 150, barW = 440, barH = 14;
-  const grad = svg.select("defs").append("linearGradient").attr("id", "grad");   // 2001 left -> 2100 right
+  const grad = svg.select("defs").append("linearGradient").attr("id", "grad");
   d3.range(0, 1.001, 0.05).forEach(t =>
     grad.append("stop").attr("offset", t * 100 + "%").attr("stop-color", ramp(FIRST + 1 + t * (LAST - FIRST - 1))));
   lg.append("rect").attr("x", barX).attr("width", barW).attr("height", barH).attr("fill", "url(#grad)");
@@ -91,63 +82,68 @@
   lg.append("rect").attr("width", 14).attr("height", 14).attr("fill", ALREADY);
   lg.append("text").attr("class", "label").attr("x", 20).attr("y", 12).text("Reached in 2000");
   lg.append("rect").attr("x", barX + barW + 20).attr("width", 14).attr("height", 14).attr("fill", NEVER);
-  lg.append("text").attr("class", "label").attr("x", barX + barW + 40).attr("y", 12).text("Never reached by 2100");
+  lg.append("text").attr("class", "label").attr("x", barX + barW + 40).attr("y", 12).text("Never by 2100");
+  // "not yet" swatch only matters when the year slider is before 2100
+  const nyRect = lg.append("rect").attr("x", barX + barW + 20).attr("y", 20).attr("width", 14).attr("height", 14)
+    .attr("stroke", "var(--line)");
+  const nyText = lg.append("text").attr("class", "label").attr("x", barX + barW + 40).attr("y", 32)
+    .text("Not yet (at year shown)");
 
-  // ---- controls ------------------------------------------------------------
+  // ---- controls (state lives in APP; controls only write to it) ------------
   const scn = d3.select("#scn");
   scn.selectAll("option").data(D.scenarios).join("option").attr("value", d => d.id).text(d => d.label);
-  scn.property("value", D.scenarios.find(s => s.id === "ssp585") ? "ssp585" : D.scenarios[0].id);
-  const thr = d3.select("#thr").attr("max", D.thresholds.length - 1)
-    .property("value", Math.max(0, D.thresholds.indexOf(1.5)));
-
-  // share of the globe's area (cos(latitude) weights) that reaches the threshold by 2100
-  const wts = d3.range(nCells).map(i => Math.cos(lat[Math.floor(i / nLon)] * Math.PI / 180));
-  const wTotal = d3.sum(wts);
-  let grid = [];
-
-  // The model's longitudes only reach about +-179.4, so the notebook's 1° grid centers at
-  // -179.5 and 179.5 fall just outside and come out as NaN (the gray stripe at the dateline).
-  // Copy the neighbouring column into any empty edge cell. Remove this once the notebook
-  // export is fixed (extrapolate when regridding).
-  function healEdges(src) {
-    const out = src.slice();
-    for (let r = 0; r < nLat; r++) {
-      const a = r * nLon, b = a + nLon - 1;
-      if (out[a] == null) out[a] = out[a + 1];
-      if (out[b] == null) out[b] = out[b - 1];
-    }
-    return out;
-  }
+  const thr = d3.select("#thr").attr("max", D.thresholds.length - 1);
+  scn.on("change", () => A.set({ scn: scn.property("value") }));
+  thr.on("input", () => A.set({ thr: D.thresholds[+thr.property("value")] }));
 
   function update() {
-    const s = D.scenarios.find(d => d.id === scn.property("value"));
-    const t = D.thresholds[+thr.property("value")];
-    grid = healEdges(s.grids[String(t)]);
-    d3.select("#thrOut").text(t);
+    const { scn: s, thr: t, year } = A.state;
+    scn.property("value", s);
+    thr.property("value", D.thresholds.indexOf(t));
+    d3.select("#thrOut").text(t + "°C");
     barLabel.text(`Year the ${t}°C threshold was reached`);
-    const share = 100 * d3.sum(grid, (v, i) => v != null ? wts[i] : 0) / wTotal;
-    const by2000 = 100 * d3.sum(grid, (v, i) => v != null && v <= FIRST ? wts[i] : 0) / wTotal;
-    d3.select("#title").text(`When does each place reach ${t}°C of warming with ${s.label} emissions?`);
-    d3.select("#sub").text(`${by2000.toFixed(0)}% of the globe's area is already reached in the year 2000, ` +
-      `${share.toFixed(0)}% gets there by the year 2100.`);
-    paint(grid);
+    nyRect.attr("fill", notYet()).style("display", year < LAST ? null : "none");
+    nyText.style("display", year < LAST ? null : "none");
+    const c = A.cum(s, t);
+    d3.select("#title").text(`When does each place reach ${t}°C of warming with ${A.label(s)} emissions?`);
+    d3.select("#sub").text(year >= LAST
+      ? `${c[0].toFixed(0)}% of the globe's area is already past ${t}°C in the year 2000; ${c[LAST - FIRST].toFixed(0)}% gets there by 2100.`
+      : `In ${year}, ${c[year - FIRST].toFixed(0)}% of the globe's area has passed ${t}°C. Pale cells have not crossed yet.`);
+    paint(A.grid(s, t), year);
+    drawPin();
   }
 
-  // ---- tooltip -------------------------------------------------------------
+  // ---- tooltip + click to pin ----------------------------------------------
   const tip = d3.select("#tip");
   let cur = d3.zoomIdentity;
-  hit.on("mousemove", ev => {
+  function cellAt(ev) {
     const [px, py] = d3.pointer(ev, plot.node());
     const wx = (((px - cur.x) / cur.k) % mapW + mapW) % mapW, wy = (py - cur.y) / cur.k;
     const c = Math.min(nLon - 1, Math.floor(wx / mapW * nLon));
     const r = nLat - 1 - Math.min(nLat - 1, Math.max(0, Math.floor(wy / mapH * nLat)));
-    const v = grid[r * nLon + c];
+    return { r, c };
+  }
+  hit.on("mousemove", ev => {
+    const { r, c } = cellAt(ev);
+    const v = A.grid(A.state.scn, A.state.thr)[r * nLon + c];
     const txt = v == null ? "Never reached by 2100" : v <= FIRST ? "Already reached in 2000" : `Reached in ${v}`;
     const box = document.getElementById("wrap").getBoundingClientRect();
-    const la = lat[r], lo = lon[c];
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
-      .html(`${Math.abs(la)}°${la < 0 ? "S" : "N"}, ${Math.abs(lo)}°${lo < 0 ? "W" : "E"}<br>${txt}`);
-  }).on("mouseleave", () => tip.style("opacity", 0));
+      .html(`${A.fmtLatLon(r, c)}<br>${txt}<br><em>click to pin this place</em>`);
+  }).on("mouseleave", () => tip.style("opacity", 0))
+    .on("click", ev => A.set({ pin: cellAt(ev) }));
+
+  function drawPin() {
+    const { r, c } = A.state.pin, worldW = mapW * cur.k;
+    const px = cur.x + ((c + 0.5) / nLon) * worldW, py = cur.y + ((nLat - 1 - r + 0.5) / nLat) * mapH * cur.k;
+    const dots = pinG.selectAll("g").data([px, px + worldW]).join(enter => {
+      const e = enter.append("g");
+      e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#fff").attr("stroke-width", 4);
+      e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#111").attr("stroke-width", 2);
+      return e;
+    });
+    dots.attr("transform", d => `translate(${d},${py})`);
+  }
 
   // ---- zoom + pan (loops sideways) -----------------------------------------
   const zoom = d3.zoom().scaleExtent([1, 12])
@@ -159,11 +155,13 @@
       zoomG.attr("transform", cur);
       drawAxes(cur.rescaleX(x), cur.rescaleY(y));
       tip.style("opacity", 0);
+      drawPin();
     });
   plot.call(zoom);
   d3.select("#reset").on("click", () => plot.transition().duration(400).call(zoom.transform, d3.zoomIdentity));
+  d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD } }));
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
 
-  thr.on("input", update);
-  scn.on("change", update);
+  A.on((st, keys) => { if (keys.some(k => k !== "pin")) update(); else drawPin(); });
   update();
 })();
