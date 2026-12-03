@@ -99,7 +99,7 @@
   A.on((st, keys) => {
     yr.property("value", st.year);
     d3.select("#yrOut").text(st.year);
-    if (keys.some(k => k !== "pin")) render();
+    if (keys.some(k => k !== "pin" && k !== "pinName")) render();
   });
   yr.property("value", A.state.year); d3.select("#yrOut").text(A.state.year);
   render();
