@@ -105,7 +105,8 @@ input[type=range] { accent-color: var(--hot); }
 #scrolly { display: flex; flex-direction: row-reverse; gap: 32px; align-items: flex-start; margin-top: 24px; }
 .graphic { position: sticky; top: 0; flex: 1 1 64%; height: 100vh; display: flex; flex-direction: column;
   background: var(--bg); z-index: 4; }
-.steps { flex: 0 0 32%; padding: 30vh 0 50vh; }
+.steps { flex: 0 0 38%; display: flex; align-items: flex-start; gap: 14px; }
+.story { flex: 1; min-width: 0; padding: 30vh 0 50vh; }
 .story-step { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; }
 .story-step > * { margin: 0; }
 .story-step .txt { font-size: 1.08rem; line-height: 1.6; padding: 18px 20px; border: 1px solid var(--line);
@@ -139,7 +140,24 @@ input[type=range] { accent-color: var(--hot); }
   .controls { gap: 4px 12px; font-size: .85rem; }
   .controls input[type=range] { width: 90px; }
   .maptools .aside:last-child, .panel .aside { display: none; }
-  .steps { width: 100%; padding: 40vh 0 30vh; }
+  .story { padding: 40vh 0 30vh; }
   .story-step { min-height: 80vh; }
   .story-step .txt { opacity: .9; }
+}
+/* vertical timeline beside the story text: the single clock for every view */
+.vtime { position: sticky; top: 12px; flex: 0 0 124px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 12px; }
+.vtime svg { width: 100%; height: auto; max-height: calc(100vh - 120px); }
+.vtime output { font-family: var(--serif); font-size: 1.6rem; font-weight: 600; color: var(--hot); font-variant-numeric: tabular-nums; }
+.tb-track { fill: var(--line); }
+.tb-fill { fill: var(--hot); }
+.tb-head { fill: var(--hot); stroke: var(--bg); stroke-width: 3; pointer-events: none; }
+.ms path { stroke: var(--muted); stroke-width: 1; fill: none; }
+.ms circle { fill: var(--bg); stroke: var(--fg); stroke-width: 1.5; }
+.ms text { fill: var(--fg); font-size: 11px; }
+#timebar { outline-offset: 2px; }
+@media (max-width: 860px) {
+  .steps { width: 100%; flex: none; gap: 8px; }
+  .vtime { top: 62vh; flex-basis: 96px; }
+  .vtime svg { max-height: 34vh; }
+  .vtime output { font-size: 1.2rem; }
 }

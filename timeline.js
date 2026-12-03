@@ -1,5 +1,5 @@
 // View 1: how much of the globe has crossed the threshold, by year, for each emissions path.
-// Drag the year cursor (or use the Year slider / Play) to step the map through time.
+// The cursor shows the current year; the year itself is changed only on the timeline bar (timebar.js).
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
   const W = 888, H = 320, m = { top: 24, right: 96, bottom: 44, left: 56 };
@@ -36,13 +36,6 @@
   const cDots = cg.selectAll("circle").data(ids).join("circle").attr("r", 4.5)
     .attr("fill", d => A.COLOR[d]).attr("stroke", "var(--bg)").attr("stroke-width", 1.5);
 
-  const setYear = ev => {
-    const [px] = d3.pointer(ev.sourceEvent || ev, g.node());
-    A.set({ year: Math.max(FIRST, Math.min(LAST, Math.round(x.invert(px)))) });
-  };
-  g.append("rect").attr("width", iw).attr("height", ih).attr("fill", "none").attr("pointer-events", "all")
-    .style("cursor", "ew-resize").call(d3.drag().on("start drag", setYear));
-
   function render() {
     const { scn, thr, year } = A.state;
     const series = Object.fromEntries(ids.map(id => [id, A.cum(id, thr)]));
@@ -77,30 +70,8 @@
     ).join(" &nbsp;·&nbsp; ") + ` of the globe's area has passed ${thr}°C.`);
   }
 
-  // ---- year slider + play button ------------------------------------------
-  const yr = d3.select("#yr");
-  yr.on("input", () => { stop(); A.set({ year: +yr.property("value") }); });
-  let timer = null;
-  const playBtn = d3.select("#play");
-  function stop() { if (timer) { timer.stop(); timer = null; } playBtn.text("▶ Play"); }
-  playBtn.on("click", () => {
-    if (timer) return stop();
-    if (A.state.year >= LAST) A.set({ year: FIRST });
-    playBtn.text("❚❚ Pause");
-    let last = 0;
-    timer = d3.timer(el => {
-      if (el - last < 70) return;
-      last = el;
-      if (A.state.year >= LAST) return stop();
-      A.set({ year: A.state.year + 1 });
-    });
-  });
-
   A.on((st, keys) => {
-    yr.property("value", st.year);
-    d3.select("#yrOut").text(st.year);
     if (keys.some(k => k !== "pin" && k !== "pinName")) render();
   });
-  yr.property("value", A.state.year); d3.select("#yrOut").text(A.state.year);
   render();
 })();
