@@ -3,19 +3,18 @@
 // control (drag, click, keys, Play) or through the scroll story.
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
-  const W = 124, H = 500, m = { top: 14, bottom: 14 };
-  const ih = H - m.top - m.bottom, TX = 46;                    // TX = x of the track
+  const m = { top: 14, bottom: 14 }, TX = 46;                  // TX = x of the track
+  let W = 124, H = 500, ih = H - m.top - m.bottom;             // re-measured in layout() to fill the column
   const y = d3.scaleLinear().domain([FIRST, LAST]).range([0, ih]);
 
-  const svg = d3.select("#timebar").attr("viewBox", `0 0 ${W} ${H}`)
+  const svg = d3.select("#timebar")
     .attr("role", "slider").attr("tabindex", 0).attr("aria-label", "Year").attr("aria-orientation", "vertical")
     .attr("aria-valuemin", FIRST).attr("aria-valuemax", LAST);
   const g = svg.append("g").attr("transform", `translate(0,${m.top})`);
 
-  g.append("rect").attr("class", "tb-track").attr("x", TX - 3).attr("y", 0).attr("width", 6).attr("height", ih).attr("rx", 3);
+  const track = g.append("rect").attr("class", "tb-track").attr("x", TX - 3).attr("y", 0).attr("width", 6).attr("rx", 3);
   const fill = g.append("rect").attr("class", "tb-fill").attr("x", TX - 3).attr("y", 0).attr("width", 6).attr("rx", 3);
-  g.append("g").attr("class", "axis").attr("transform", `translate(${TX - 9},0)`)
-    .call(d3.axisLeft(y).tickValues(d3.range(FIRST, LAST + 1, 20)).tickFormat(d3.format("d")).tickSizeOuter(0));
+  const axis = g.append("g").attr("class", "axis").attr("transform", `translate(${TX - 9},0)`);
   const msG = g.append("g");
   const head = g.append("circle").attr("class", "tb-head").attr("r", 9).attr("cx", TX);
 
@@ -75,7 +74,7 @@
     const [, py] = d3.pointer(ev.sourceEvent || ev, g.node());
     stop(); A.set({ year: Math.max(FIRST, Math.min(LAST, Math.round(y.invert(py)))) });
   };
-  g.append("rect").attr("x", 0).attr("y", -m.top).attr("width", TX + 14).attr("height", H).attr("fill", "none")
+  const hit = g.append("rect").attr("x", 0).attr("y", -m.top).attr("width", TX + 14).attr("fill", "none")
     .attr("pointer-events", "all").style("cursor", "ns-resize")
     .call(d3.drag().on("start drag", setFromPointer));
   head.raise();
@@ -106,9 +105,24 @@
     });
   });
 
+  // fill the whole height of the column: 1 year ~ (viewport height / 100) px, so dragging is finer
+  function layout() {
+    const r = svg.node().getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return;
+    W = Math.round(r.width); H = Math.round(r.height); ih = H - m.top - m.bottom;
+    svg.attr("viewBox", `0 0 ${W} ${H}`);
+    y.range([0, ih]);
+    track.attr("height", ih);
+    axis.call(d3.axisLeft(y).tickValues(d3.range(FIRST, LAST + 1, 10)).tickFormat(d3.format("d")).tickSizeOuter(0));
+    hit.attr("height", H);
+    drawMilestones(); drawYear();
+  }
+  if (window.ResizeObserver) new ResizeObserver(layout).observe(svg.node());
+  window.addEventListener("resize", layout);
+
   A.on((st, keys) => {
     if (keys.includes("year")) drawYear();
     if (keys.includes("scn") || keys.includes("thr")) drawMilestones();
   });
-  drawMilestones(); drawYear();
+  layout(); drawMilestones(); drawYear();
 })();
