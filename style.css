@@ -66,3 +66,9 @@ svg text.note-txt { fill: var(--muted); font-size: 12px; font-style: italic; }
 #note li { margin-bottom: 4px; }
 iframe { max-width: 100%; border: 0; }
 a { color: inherit; }
+
+/* country borders on the map */
+.borders path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.borders .halo   { stroke: #fff; stroke-width: 2.4px; stroke-opacity: .55; }
+.borders .coast  { stroke: #111; stroke-width: 0.9px; stroke-opacity: .85; }
+.borders .border { stroke: #000; stroke-width: 0.9px; stroke-opacity: 1; }
