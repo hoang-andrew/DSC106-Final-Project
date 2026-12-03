@@ -1,0 +1,178 @@
+// Scroll story: each text step sets the shared state (view, path, threshold, year).
+// The three views redraw themselves from APP, so this file never touches their SVGs.
+(function () {
+  const A = APP, { FIRST, LAST, STEP } = A;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const cellOf = (lat, lon) => ({
+    r: Math.min(A.nLat - 1, Math.floor((lat + 90) / STEP)),
+    c: Math.min(A.nLon - 1, Math.floor((lon + 180) / STEP)),
+  });
+
+  const CITIES = [
+    ["San Diego", 32.72, -117.16], ["Los Angeles", 34.05, -118.24], ["San Francisco", 37.77, -122.42],
+    ["Seattle", 47.61, -122.33], ["Phoenix", 33.45, -112.07], ["Houston", 29.76, -95.37],
+    ["Chicago", 41.88, -87.63], ["New York", 40.71, -74.01], ["Toronto", 43.65, -79.38],
+    ["Mexico City", 19.43, -99.13], ["São Paulo", -23.55, -46.63], ["London", 51.51, -0.13],
+    ["Lagos", 6.52, 3.38], ["Cairo", 30.04, 31.24], ["Delhi", 28.61, 77.21], ["Mumbai", 19.08, 72.88],
+    ["Beijing", 39.9, 116.4], ["Shanghai", 31.23, 121.47], ["Seoul", 37.57, 126.98], ["Tokyo", 35.68, 139.69],
+    ["Manila", 14.6, 120.98], ["Ho Chi Minh City", 10.82, 106.63], ["Jakarta", -6.2, 106.85], ["Sydney", -33.87, 151.21],
+  ];
+
+  let birth = null;
+
+  // ---- which view the sticky graphic shows ---------------------------------
+  const panels = d3.selectAll(".panel");
+  const tabs = d3.selectAll(".tabs button");
+  function showView(v) {
+    panels.classed("on", function () { return this.dataset.view === v; });
+    tabs.attr("aria-selected", function () { return String(this.dataset.view === v); });
+  }
+  tabs.on("click", function () { showView(this.dataset.view); });
+
+  // ---- animate the year between two values (skipped for reduced motion) ----
+  let tween = null;
+  const stopTween = () => { if (tween) { tween.stop(); tween = null; } };
+  function playYears(from, to) {
+    stopTween();
+    if (reduceMotion) return A.set({ year: to });
+    A.set({ year: from });
+    tween = d3.timer(el => {
+      const t = Math.min(1, el / 2600);
+      const y = Math.round(from + (to - from) * d3.easeCubicInOut(t));
+      if (y !== A.state.year) A.set({ year: y });
+      if (t === 1) stopTween();
+    });
+  }
+
+  // ---- numbers for the step text, always read from the data --------------
+  const pct = (s, t, y) => Math.round(A.cum(s, t)[y - FIRST]);
+  const age = y => (birth ? y - birth : null);
+  const isSD = () => A.state.pin.r === A.SD.r && A.state.pin.c === A.SD.c;
+  const placeName = () => A.state.pinName || (isSD() ? "San Diego" : "the place you pinned");
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const b = x => `<strong>${x}</strong>`;
+
+  const STEPS = {
+    and: {
+      view: "timeline", scn: "ssp585", thr: 1.5, year: 2025,
+      text: () => `Every emissions path warms the planet. In 2025, the low, middle and high paths have each pushed about ` +
+        `${b(pct("ssp126", 1.5, 2025) + "%")}, ${b(pct("ssp245", 1.5, 2025) + "%")} and ${b(pct("ssp585", 1.5, 2025) + "%")} of the globe past 1.5°C. ` +
+        `For now, the future we pick barely shows.`,
+    },
+    surprise: {
+      view: "map", scn: "ssp585", thr: 1.5, year: 2020,
+      text: () => `Some places are already there. By 2020, ${b(pct("ssp585", 1.5, 2020) + "%")} of the globe had passed 1.5°C, ` +
+        `led by the Arctic, which got there around 2018 to 2020.` +
+        (age(2020) != null && age(2020) >= 0 ? ` You were ${b(age(2020))}.` : ""),
+    },
+    but: {
+      view: "map", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
+      text: () => {
+        const a1 = age(2030), a2 = age(2060);
+        return `The globe doesn’t warm evenly, and after the 2030s the paths split apart. Under high emissions, the share past 1.5°C ` +
+          `climbs from ${b(pct("ssp585", 1.5, 2030) + "%")} in 2030 to ${b(pct("ssp585", 1.5, 2060) + "%")} in 2060.` +
+          (a1 != null && a1 >= 0 ? ` That’s while you go from ${a1} to ${a2}.` : "");
+      },
+    },
+    low: {
+      view: "map", scn: "ssp126", thr: 1.5, year: 2100,
+      text: () => `Now jump to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
+    },
+    high: {
+      view: "map", scn: "ssp585", thr: 1.5, year: 2100,
+      text: () => {
+        const lo = pct("ssp126", 1.5, 2100), hi = pct("ssp585", 1.5, 2100);
+        return `If emissions keep climbing, it’s ${b(hi + "%")}. That gap of ${hi - lo} points is the part we still get to decide.`;
+      },
+    },
+    place: {
+      view: "place", scn: "ssp585", thr: 2, year: 2100,
+      text: () => {
+        const { r, c } = A.state.pin, name = placeName();
+        const hi = A.placeCross("ssp585", 2, r, c), lo = A.placeCross("ssp126", 2, r, c);
+        let s = `What you live through depends on where you stand and what we choose. `;
+        if (hi == null) s += `${cap(name)} doesn’t reach 2°C by 2100, even under high emissions.`;
+        else if (hi <= FIRST) s += `${cap(name)} was already past 2°C by 2000.`;
+        else {
+          s += `Under high emissions, ${name} crosses 2°C in ${b(hi)}`;
+          const a = age(hi);
+          s += a != null && a >= 0 ? `, when you’ll be ${b(a)}. ` : `, ${hi - 2026} years from now. `;
+          s += lo == null ? `Under low emissions, it ${b("never gets there")} this century.`
+            : `Under low emissions, that moves to ${b(lo)}.`;
+        }
+        return s;
+      },
+    },
+    explore: {
+      view: null,
+      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the chart to try other thresholds and years.`,
+    },
+  };
+
+  const steps = d3.selectAll(".story-step");
+  function fillText() {
+    steps.each(function () { d3.select(this).select(".txt").html(STEPS[this.dataset.step].text()); });
+  }
+
+  function enter({ element }) {
+    steps.classed("is-active", function () { return this === element; });
+    const s = STEPS[element.dataset.step];
+    stopTween();
+    if (s.view) showView(s.view);
+    const patch = {};
+    if (s.scn) patch.scn = s.scn;
+    if (s.thr != null) patch.thr = s.thr;
+    if (s.from != null) { A.set(patch); playYears(s.from, s.year); return; }
+    if (s.year != null) patch.year = s.year;
+    if (Object.keys(patch).length) A.set(patch);
+  }
+
+  scrollama().setup({ step: ".story-step", offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
+    .onStepEnter(enter);
+
+  // ---- "make it about you" inputs ----------------------------------------
+  const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
+  birthIn.on("input", () => {
+    const raw = birthIn.property("value"), v = +raw;
+    const ok = raw !== "" && Number.isInteger(v) && v >= 1930 && v <= 2025;
+    birth = ok ? v : null;
+    birthIn.attr("aria-invalid", raw !== "" && !ok ? "true" : null);
+    birthMsg.text(raw !== "" && !ok ? "Enter a year between 1930 and 2025." : "");
+    fillText();
+  });
+
+  const city = d3.select("#city");
+  city.selectAll("option").data(CITIES).join("option").attr("value", d => d[0]).text(d => d[0]);
+  city.append("option").attr("value", "me").attr("disabled", true).text("My location");
+  city.append("option").attr("value", "map").attr("disabled", true).text("Pinned on the map");
+  city.on("change", () => {
+    const d = CITIES.find(k => k[0] === city.property("value"));
+    if (d) A.set({ pin: cellOf(d[1], d[2]), pinName: d[0] });
+  });
+
+  const locMsg = d3.select("#locMsg"), locBtn = d3.select("#locate");
+  locBtn.on("click", () => {
+    if (!navigator.geolocation) return locMsg.text("Your browser can’t share a location. Pick a city instead.");
+    locBtn.attr("disabled", true).text("Finding you…");
+    navigator.geolocation.getCurrentPosition(pos => {
+      A.set({ pin: cellOf(pos.coords.latitude, pos.coords.longitude), pinName: "your area" });
+      locMsg.text("Pinned to your area, rounded to the nearest 1° grid cell.");
+      locBtn.attr("disabled", null).text("Use my location");
+    }, () => {
+      locMsg.text("Couldn’t get your location. Pick a city instead.");
+      locBtn.attr("disabled", null).text("Use my location");
+    }, { timeout: 10000, maximumAge: 600000 });
+  });
+
+  A.on((st, keys) => {
+    if (!keys.includes("pin")) return;
+    const match = CITIES.find(k => k[0] === st.pinName);
+    city.property("value", match ? match[0] : st.pinName === "your area" ? "me" : isSD() ? "San Diego" : "map");
+    if (!st.pinName) locMsg.text("");
+    fillText();
+  });
+
+  showView("timeline");
+  fillText();
+})();
