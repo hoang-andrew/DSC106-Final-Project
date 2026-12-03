@@ -74,7 +74,7 @@
     <ul>
       <li><strong>Data:</strong> CMIP6 monthly near-surface air temperature (<code>tas</code>, table Amon) from one model (GFDL-ESM4, run r1i1p1f1): historical plus SSP1-2.6 (low), SSP2-4.5 (middle) and SSP5-8.5 (high), from the public Google Cloud CMIP6 catalog.</li>
       <li><strong>Warming</strong> is the change vs the 1850-1900 average of the same grid cell, averaged to years, then smoothed with a 10-year centered average so one hot year cannot count as a crossing (the last few years use shorter windows).</li>
-      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Pale = not yet, at the year you scrubbed to.</li>
+      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Gray = not yet, at the year you scrubbed to (the same gray as “never” at 2100).</li>
       <li><strong>Timeline:</strong> the share of the globe’s area (cos-latitude weighted) whose crossing year is at or before each year.</li>
       <li><strong>Pinned place:</strong> the median crossing year of the 3×3 cells (about 3° × 3°) around the pin, because single cells are noisy. The San Diego cell’s center is just offshore, so this is a coastal-ocean estimate; land inland warms faster.</li>
       <li><strong>Limits:</strong> one model and one run: each map is one possible path, not a forecast. The 1.5°C line in policy discussions is a <em>global-average</em> target; here it is applied to each place separately, which is the point.</li>

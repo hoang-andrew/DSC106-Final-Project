@@ -4,7 +4,7 @@
   const D = A.D;
   const NEVER = "#bbbbbb";       // gray = never reaches the threshold by 2100
   const ALREADY = "#4a1486";     // purple = already past the threshold in 2000
-  const notYet = () => matchMedia("(prefers-color-scheme: dark)").matches ? "#2a2a31" : "#eeeeee";
+  const notYet = () => NEVER;      // not-yet cells use the same gray as the 2100 map
 
   // YlOrRd_r over 2001-2100: early = dark red, late = pale yellow
   const ramp = d3.scaleSequential(d3.interpolateYlOrRd).domain([LAST, FIRST + 1]).clamp(true);
@@ -122,7 +122,7 @@
     d3.select("#title").text(`When does each place reach ${t}°C of warming with ${A.label(s)} emissions?`);
     d3.select("#sub").text(year >= LAST
       ? `${c[0].toFixed(0)}% of the globe's area is already past ${t}°C in the year 2000; ${c[LAST - FIRST].toFixed(0)}% gets there by 2100.`
-      : `In ${year}, ${c[year - FIRST].toFixed(0)}% of the globe's area has passed ${t}°C. Pale cells have not crossed yet.`);
+      : `In ${year}, ${c[year - FIRST].toFixed(0)}% of the globe's area has passed ${t}°C. Gray cells have not crossed yet.`);
     paint(A.grid(s, t), year);
     drawPin();
   }
