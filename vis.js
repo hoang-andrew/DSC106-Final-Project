@@ -158,7 +158,7 @@
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
       .html(`<strong>${countryAt(ev) || "Ocean / no country"}</strong><br>${A.fmtLatLon(r, c)}<br>${txt}`);
   }).on("mouseleave", () => tip.style("opacity", 0))
-    .on("click", ev => A.set({ pin: cellAt(ev) }));
+    .on("click", ev => A.set({ pin: cellAt(ev), pinName: null }));
 
   function drawPin() {
     const { r, c } = A.state.pin, worldW = mapW * cur.k;
@@ -174,6 +174,7 @@
 
   // ---- zoom + pan (loops sideways) -----------------------------------------
   const zoom = d3.zoom().scaleExtent([1, 12])
+    .filter(ev => ev.type === "wheel" ? ev.ctrlKey || ev.metaKey : !ev.ctrlKey && !ev.button)
     .extent([[0, 0], [mapW, mapH]])
     .translateExtent([[-Infinity, 0], [Infinity, mapH]])
     .on("zoom", ev => {
@@ -186,9 +187,9 @@
     });
   plot.call(zoom);
   d3.select("#reset").on("click", () => plot.transition().duration(400).call(zoom.transform, d3.zoomIdentity));
-  d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD } }));
+  d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD }, pinName: "San Diego" }));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
 
-  A.on((st, keys) => { if (keys.some(k => k !== "pin")) update(); else drawPin(); });
+  A.on((st, keys) => { if (keys.some(k => k !== "pin" && k !== "pinName")) update(); else drawPin(); });
   update();
 })();
