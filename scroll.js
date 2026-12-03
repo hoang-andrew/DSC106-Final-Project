@@ -1,6 +1,5 @@
 (function () {
   const A = APP, { FIRST, LAST, STEP } = A;
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const cellOf = (lat, lon) => ({
     r: Math.min(A.nLat - 1, Math.floor((lat + 90) / STEP)),
@@ -21,23 +20,11 @@
   const panels = d3.selectAll(".panel");
   const tabs = d3.selectAll(".tabs button");
   function showView(v) {
+    if (!panels.nodes().some(p => p.dataset.view === v)) v = "map";   // timeline/place views are commented out
     panels.classed("on", function () { return this.dataset.view === v; });
     tabs.attr("aria-selected", function () { return String(this.dataset.view === v); });
   }
   tabs.on("click", function () { showView(this.dataset.view); });
-  let tween = null;
-  const stopTween = () => { if (tween) { tween.stop(); tween = null; } };
-  function playYears(from, to) {
-    stopTween();
-    if (reduceMotion) return A.set({ year: to });
-    A.set({ year: from });
-    tween = d3.timer(el => {
-      const t = Math.min(1, el / 2600);
-      const y = Math.round(from + (to - from) * d3.easeCubicInOut(t));
-      if (y !== A.state.year) A.set({ year: y });
-      if (t === 1) stopTween();
-    });
-  }
   const pct = (s, t, y) => Math.round(A.cum(s, t)[y - FIRST]);
   const age = y => (birth ? y - birth : null);
   const isSD = () => A.state.pin.r === A.SD.r && A.state.pin.c === A.SD.c;
@@ -47,16 +34,16 @@
 
   const STEPS = {
     and: {
-      view: "timeline", scn: "ssp585", thr: 1.5, year: 2025,
+      view: "map", scn: "ssp585", thr: 1.5, from: 2000, year: 2025,
       text: () => `Every emissions path warms the planet. In 2025, the low, middle and high paths have each pushed about ` +
         `${b(pct("ssp126", 1.5, 2025) + "%")}, ${b(pct("ssp245", 1.5, 2025) + "%")} and ${b(pct("ssp585", 1.5, 2025) + "%")} of the globe past 1.5°C. ` +
         `For now, the future we pick barely shows.`,
     },
     surprise: {
-      view: "map", scn: "ssp585", thr: 1.5, year: 2020,
-      text: () => `Some places are already there. By 2020, ${b(pct("ssp585", 1.5, 2020) + "%")} of the globe had passed 1.5°C, ` +
-        `led by the Arctic, which got there around 2018 to 2020.` +
-        (age(2020) != null && age(2020) >= 0 ? ` You were ${b(age(2020))}.` : ""),
+      view: "map", scn: "ssp585", thr: 1.5, from: 2025, year: 2030,
+      text: () => `Some places are already there. The Arctic passed 1.5°C around 2018 to 2020` +
+        (age(2020) != null && age(2020) >= 0 ? `, when you were ${b(age(2020))}` : ``) +
+        `. By 2030, ${b(pct("ssp585", 1.5, 2030) + "%")} of the globe has crossed it.`,
     },
     but: {
       view: "map", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
@@ -68,8 +55,8 @@
       },
     },
     low: {
-      view: "map", scn: "ssp126", thr: 1.5, year: 2100,
-      text: () => `Now jump to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
+      view: "map", scn: "ssp126", thr: 1.5, from: 2060, year: 2100,
+      text: () => `Now follow the low-emissions path on to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
     },
     high: {
       view: "map", scn: "ssp585", thr: 1.5, year: 2100,
@@ -79,7 +66,7 @@
       },
     },
     place: {
-      view: "place", scn: "ssp585", thr: 2, year: 2100,
+      view: "map", scn: "ssp585", thr: 2, year: 2100,
       text: () => {
         const { r, c } = A.state.pin, name = placeName();
         const hi = A.placeCross("ssp585", 2, r, c), lo = A.placeCross("ssp126", 2, r, c);
@@ -98,7 +85,7 @@
     },
     explore: {
       view: null,
-      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the chart to try other thresholds and years.`,
+      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the map and the year slider on its left to try other thresholds and years.`,
     },
   };
 
@@ -107,21 +94,28 @@
     steps.each(function () { d3.select(this).select(".txt").html(STEPS[this.dataset.step].text()); });
   }
 
-  function enter({ element }) {
+  function enter({ element, direction }) {
     steps.classed("is-active", function () { return this === element; });
     const s = STEPS[element.dataset.step];
-    stopTween();
     if (s.view) showView(s.view);
     const patch = {};
     if (s.scn) patch.scn = s.scn;
     if (s.thr != null) patch.thr = s.thr;
-    if (s.from != null) { A.set(patch); playYears(s.from, s.year); return; }
-    if (s.year != null) patch.year = s.year;
+    // start of the range when scrolling down into a step, end of it when scrolling back up
+    if (s.year != null) patch.year = s.from != null && direction === "down" ? s.from : s.year;
     if (Object.keys(patch).length) A.set(patch);
   }
 
-  scrollama().setup({ step: ".story-step", offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
-    .onStepEnter(enter);
+  // scrolling through a step moves the year slider from `from` to `year`
+  function progress({ element, progress: p }) {
+    const s = STEPS[element.dataset.step];
+    if (s.from == null) return;
+    const y = Math.round(s.from + (s.year - s.from) * p);
+    if (y !== A.state.year) A.set({ year: y });
+  }
+
+  scrollama().setup({ step: ".story-step", progress: true, offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
+    .onStepEnter(enter).onStepProgress(progress);
   const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
   birthIn.on("input", () => {
     const raw = birthIn.property("value"), v = +raw;
@@ -135,8 +129,9 @@
 
   const city = d3.select("#city");
   city.selectAll("option").data(CITIES).join("option").attr("value", d => d[0]).text(d => d[0]);
-  city.append("option").attr("value", "me").attr("disabled", true).text("My location");
-  city.append("option").attr("value", "map").attr("disabled", true).text("Pinned on the map");
+  // hidden = not listed in the dropdown, but still shown in the closed select when that state is active
+  city.append("option").attr("value", "me").attr("disabled", true).attr("hidden", true).text("My location");
+  city.append("option").attr("value", "map").attr("disabled", true).attr("hidden", true).text("Pinned on the map");
   const ruler = document.createElement("canvas").getContext("2d");
   function fitCity() {
     const el = city.node(), cs = getComputedStyle(el);
@@ -187,6 +182,7 @@
     reveal.html(`Under high emissions, you’ll be ${b(a)} when ${placeName()} crosses 2°C of warming.`).classed("show", true);
   }
 
-  showView("timeline");
+  showView("map");
+  A.set({ year: FIRST });
   fillText();
 })();
