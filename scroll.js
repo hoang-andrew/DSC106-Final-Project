@@ -98,7 +98,7 @@
     },
     explore: {
       view: null,
-      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the chart to try other thresholds and years.`,
+      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the chart to try other thresholds, then press Play or drag along the timeline to move through the years.`,
     },
   };
 
@@ -111,6 +111,7 @@
     steps.classed("is-active", function () { return this === element; });
     const s = STEPS[element.dataset.step];
     stopTween();
+    if (A.stopPlay) A.stopPlay();
     if (s.view) showView(s.view);
     const patch = {};
     if (s.scn) patch.scn = s.scn;

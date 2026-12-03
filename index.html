@@ -39,8 +39,6 @@
     <div class="controls" role="group" aria-label="Controls for all three views">
       <label>Threshold <input id="thr" type="range" min="0" max="4" step="1" value="1"><output id="thrOut"></output></label>
       <label>Emissions <select id="scn"></select></label>
-      <label>Year <input id="yr" type="range" min="2000" max="2100" step="1" value="2100"><output id="yrOut"></output></label>
-      <button id="play" type="button">▶ Play</button>
     </div>
     <div class="tabs" role="tablist" aria-label="Choose a view">
       <button type="button" role="tab" data-view="timeline" aria-selected="true">The globe over time</button>
@@ -75,6 +73,12 @@
   </div>
 
   <div class="steps">
+    <aside class="vtime" aria-label="Timeline: the year shown on every view">
+      <button id="play" type="button">▶ Play</button>
+      <output id="yrOut" aria-live="off"></output>
+      <svg id="timebar"></svg>
+    </aside>
+    <div class="story">
     <div class="story-step" data-step="and"><p class="beat"><span>AND</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="surprise"><p class="beat"><span>SURPRISE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="but"><p class="beat"><span>BUT</span></p><p class="txt"></p></div>
@@ -82,6 +86,7 @@
     <div class="story-step" data-step="high"><p class="txt"></p></div>
     <div class="story-step" data-step="place"><p class="beat"><span>THEREFORE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="explore"><p class="beat"><span>YOUR TURN</span></p><p class="txt"></p></div>
+    </div>
   </div>
 </section>
 
@@ -107,7 +112,7 @@
     <ul>
       <li><strong>Data:</strong> CMIP6 monthly near-surface air temperature (<code>tas</code>, table Amon) from one model (GFDL-ESM4, run r1i1p1f1): historical plus SSP1-2.6 (low), SSP2-4.5 (middle) and SSP5-8.5 (high), from the public Google Cloud CMIP6 catalog.</li>
       <li><strong>Warming</strong> is the change vs the 1850-1900 average of the same grid cell, averaged to years, then smoothed with a 10-year centered average so one hot year cannot count as a crossing (the last few years use shorter windows).</li>
-      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Dark blue = not yet, at the year you scrubbed to.</li>
+      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Dark blue = not yet, at the year the timeline is set to.</li>
       <li><strong>Timeline:</strong> the share of the globe’s area (cos-latitude weighted) whose crossing year is at or before each year.</li>
       <li><strong>Pinned place:</strong> the median crossing year of the 3×3 cells (about 3° × 3°) around the pin, because single cells are noisy. The San Diego cell’s center is just offshore, so this is a coastal-ocean estimate; land inland warms faster.</li>
       <li><strong>Your birth year and location</strong> never leave your browser. Location is rounded to the 1° grid cell it falls in.</li>
@@ -128,6 +133,7 @@
 <script src="vis.js"></script>
 <script src="timeline.js"></script>
 <script src="place.js"></script>
+<script src="timebar.js"></script>
 <script src="scroll.js"></script>
 </body>
 </html>
