@@ -64,9 +64,9 @@ a { color: inherit; }
 
 /* country borders on the map */
 .borders path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.borders .halo   { stroke: #0f1724; stroke-width: 2.4px; stroke-opacity: .5; }
-.borders .coast  { stroke: #e6edf5; stroke-width: 0.8px; stroke-opacity: .8; }
-.borders .border { stroke: #e6edf5; stroke-width: 0.6px; stroke-opacity: .55; }
+.borders .halo   { display: none; }   /* halo not needed for dark-gray lines */
+.borders .coast  { stroke: #4d4d4d; stroke-width: 0.8px; stroke-opacity: 1; }
+.borders .border { stroke: #4d4d4d; stroke-width: 0.6px; stroke-opacity: 1; }
 .intro { position: relative; min-height: 100vh; margin: 0 -20px; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; padding: 60px 20px 80px; box-sizing: border-box; }
 #stripes { position: absolute; top: 0; left: 0; width: 100%; height: 16px; }
@@ -102,7 +102,7 @@ button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 2px solid var(--hot); outline-offset: 3px; }
 input[type=range] { accent-color: var(--hot); }
 
-#scrolly { display: flex; flex-direction: row-reverse; gap: 32px; align-items: flex-start; margin-top: 24px; }
+#scrolly { display: flex; flex-direction: row; gap: 32px; align-items: flex-start; margin-top: 24px; }
 .graphic { position: sticky; top: 0; flex: 1 1 64%; height: 100vh; display: flex; flex-direction: column;
   background: var(--bg); z-index: 4; }
 .steps { flex: 0 0 32%; padding: 30vh 0 50vh; }
@@ -143,3 +143,16 @@ input[type=range] { accent-color: var(--hot); }
   .story-step { min-height: 80vh; }
   .story-step .txt { opacity: .9; }
 }
+
+/* full-height year rail at the far right, beside the story text; moved only by scrolling */
+.yearrail { position: sticky; top: 0; height: 100vh; flex: 0 0 64px; z-index: 4; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: stretch; padding: 14px 0 28px; }
+.yearrail output { height: 26px; text-align: right; padding-right: 6px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hot); }
+#yr { position: relative; flex: 1; min-height: 0; margin-top: 8px; pointer-events: none; }
+#yr .yr-line { position: absolute; top: 0; bottom: 0; right: 13px; width: 2px; background: var(--line); }
+#yr .yr-fill { position: absolute; top: 0; right: 13px; width: 2px; background: var(--hot); }
+#yr .yr-tick { position: absolute; left: 0; right: 0; display: flex; align-items: center; transform: translateY(-50%);
+  padding-right: 6px; pointer-events: none; }
+#yr .yr-tick span { flex: 1; text-align: right; padding-right: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#yr .yr-tick i { width: 16px; height: 2px; background: var(--muted); }
+@media (max-width: 860px) { .yearrail { display: none; } }

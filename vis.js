@@ -3,16 +3,15 @@
   const A = APP, { FIRST, LAST, nLat, nLon, nCells } = Object.assign({ nCells: APP.nLat * APP.nLon }, APP);
   const D = A.D;
   const NEVER = "#bbbbbb";       // gray = never reaches the threshold by 2100
-  const ALREADY = "#4a1486";     // purple = already past the threshold in 2000
-  const notYet = () => "#22304a";
+    const notYet = () => NEVER;     // not-yet cells use the same gray as never
 
   // YlOrRd_r over 2001-2100: early = dark red, late = pale yellow
   const ramp = d3.scaleSequential(d3.interpolateYlOrRd).domain([LAST, FIRST + 1]).clamp(true);
   // colour lookup table by year: painting 65k cells per frame must not parse colour strings
-  const lut = d3.range(FIRST, LAST + 1).map(y => d3.rgb(y <= FIRST ? ALREADY : ramp(y)));
+  const lut = d3.range(FIRST, LAST + 1).map(y => d3.rgb(ramp(y)));
 
   // ---- layout --------------------------------------------------------------
-  const m = { top: 8, right: 16, bottom: 120, left: 56 };
+  const m = { top: 0, right: 0, bottom: 0, left: 0 };
   const mapW = 888, mapH = mapW / 2;
   const W = m.left + mapW + m.right, H = m.top + mapH + m.bottom;
   const x = d3.scaleLinear().domain([-180, 180]).range([0, mapW]);
@@ -52,56 +51,18 @@
   const octx = off.getContext("2d");
   function paint(grid, year) {
     const img = octx.createImageData(nLon, nLat);
-    const ny = d3.rgb(notYet());
     const nv = d3.rgb(NEVER);
     for (let i = 0; i < nCells; i++) {
       const r = Math.floor(i / nLon), c = i % nLon;
       const o = ((nLat - 1 - r) * nLon + c) * 4;       // grid row 0 = south; image row 0 = north
       const v = grid[i];
-      const col = v == null ? (year >= LAST ? nv : ny) : v > year ? ny : lut[v - FIRST];
+      const col = v == null || v > year ? nv : lut[v - FIRST];
       img.data[o] = col.r; img.data[o + 1] = col.g; img.data[o + 2] = col.b; img.data[o + 3] = 255;
     }
     octx.putImageData(img, 0, 0);
     octx.putImageData(img, nLon, 0);
     imgs.attr("href", off.toDataURL());
   }
-
-  // ---- axes + frame --------------------------------------------------------
-  const gx = g.append("g").attr("class", "axis").attr("transform", `translate(0,${mapH})`);
-  const gy = g.append("g").attr("class", "axis");
-  const wrapLon = d => { const w = ((d + 180) % 360 + 360) % 360 - 180; return (w === -180 ? 180 : w) + "°"; };
-  function drawAxes(xs, ys) {
-    gx.call(d3.axisBottom(xs).ticks(8).tickFormat(wrapLon));
-    gy.call(d3.axisLeft(ys).ticks(6).tickFormat(d => d + "°"));
-  }
-  drawAxes(x, y);
-  g.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "none").attr("stroke", "var(--fg)");
-  g.append("text").attr("class", "label").attr("x", mapW / 2).attr("y", mapH + 38)
-    .attr("text-anchor", "middle").text("Longitude");
-  g.append("text").attr("class", "label").attr("transform", `translate(-42,${mapH / 2}) rotate(-90)`)
-    .attr("text-anchor", "middle").text("Latitude");
-
-  // ---- horizontal colorbar (2001-2100) with the special swatches -----------
-  const lg = g.append("g").attr("transform", `translate(0,${mapH + 56})`);
-  const barX = 150, barW = 440, barH = 14;
-  const grad = svg.select("defs").append("linearGradient").attr("id", "grad");
-  d3.range(0, 1.001, 0.05).forEach(t =>
-    grad.append("stop").attr("offset", t * 100 + "%").attr("stop-color", ramp(FIRST + 1 + t * (LAST - FIRST - 1))));
-  lg.append("rect").attr("x", barX).attr("width", barW).attr("height", barH).attr("fill", "url(#grad)");
-  lg.append("g").attr("class", "axis").attr("transform", `translate(${barX},${barH})`)
-    .call(d3.axisBottom(d3.scaleLinear().domain([FIRST + 1, LAST]).range([0, barW]))
-      .tickValues([2001, 2025, 2050, 2075, 2100]).tickFormat(d3.format("d")));
-  const barLabel = lg.append("text").attr("class", "label").attr("x", barX + barW / 2).attr("y", barH + 34)
-    .attr("text-anchor", "middle");
-  lg.append("rect").attr("width", 14).attr("height", 14).attr("fill", ALREADY);
-  lg.append("text").attr("class", "label").attr("x", 20).attr("y", 12).text("Reached in 2000");
-  lg.append("rect").attr("x", barX + barW + 20).attr("width", 14).attr("height", 14).attr("fill", NEVER);
-  lg.append("text").attr("class", "label").attr("x", barX + barW + 40).attr("y", 12).text("Never by 2100");
-  // "not yet" swatch only matters when the year slider is before 2100
-  const nyRect = lg.append("rect").attr("x", barX + barW + 20).attr("y", 20).attr("width", 14).attr("height", 14)
-    .attr("stroke", "var(--line)");
-  const nyText = lg.append("text").attr("class", "label").attr("x", barX + barW + 40).attr("y", 32)
-    .text("Not yet (at year shown)");
 
   // ---- controls (state lives in APP; controls only write to it) ------------
   const scn = d3.select("#scn");
@@ -115,9 +76,6 @@
     scn.property("value", s);
     thr.property("value", D.thresholds.indexOf(t));
     d3.select("#thrOut").text(t + "°C");
-    barLabel.text(`Year the ${t}°C threshold was reached`);
-    nyRect.attr("fill", notYet()).style("display", year < LAST ? null : "none");
-    nyText.style("display", year < LAST ? null : "none");
     const c = A.cum(s, t);
     d3.select("#title").text(`When does each place reach ${t}°C of warming with ${A.label(s)} emissions?`);
     d3.select("#sub").text(year >= LAST
@@ -150,14 +108,19 @@
     }
     return null;
   }
-  hit.on("mousemove", ev => {
+  let lastEv = null;                       // last pointer event over the map, so the tooltip can refresh without a mouse move
+  function showTip(ev) {
     const { r, c } = cellAt(ev);
     const v = A.grid(A.state.scn, A.state.thr)[r * nLon + c];
-    const txt = v == null ? "Never reached by 2100" : v <= FIRST ? "Already reached in 2000" : `Reached in ${v}`;
+    // gray cells (never reached) still get a tooltip, just without a "reached" line;
+    // the crossing year is only revealed once the map's year has reached it
+    const txt = v == null || v > A.state.year ? "" : v <= FIRST ? "Already reached in 2000" : `Reached in ${v}`;
     const box = document.getElementById("wrap").getBoundingClientRect();
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
-      .html(`<strong>${countryAt(ev) || "Ocean / no country"}</strong><br>${A.fmtLatLon(r, c)}<br>${txt}`);
-  }).on("mouseleave", () => tip.style("opacity", 0))
+      .html(`<strong>${countryAt(ev) || "Ocean"}</strong><br>${A.fmtLatLon(r, c)}` + (txt ? `<br>${txt}` : ""));
+  }
+  hit.on("mousemove", ev => { lastEv = ev; showTip(ev); })
+    .on("mouseleave", () => { lastEv = null; tip.style("opacity", 0); })
     .on("click", ev => A.set({ pin: cellAt(ev), pinName: null }));
 
   function drawPin() {
@@ -181,7 +144,6 @@
       const t = ev.transform, worldW = mapW * t.k;
       cur = d3.zoomIdentity.translate(t.x - worldW * Math.ceil(t.x / worldW), t.y).scale(t.k);
       zoomG.attr("transform", cur);
-      drawAxes(cur.rescaleX(x), cur.rescaleY(y));
       tip.style("opacity", 0);
       drawPin();
     });
@@ -189,6 +151,22 @@
   d3.select("#reset").on("click", () => plot.transition().duration(400).call(zoom.transform, d3.zoomIdentity));
   d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD }, pinName: "San Diego" }));
 
-  A.on((st, keys) => { if (keys.some(k => k !== "pin" && k !== "pinName")) update(); else drawPin(); });
+  // ---- year rail: full-height, a mark every decade. Display only; the story scroll moves it. ----
+  const rail = d3.select("#yr");
+  rail.append("div").attr("class", "yr-line");
+  const fill = rail.append("div").attr("class", "yr-fill");
+  rail.selectAll("div.yr-tick").data(d3.range(FIRST, LAST + 1, 10)).join("div").attr("class", "yr-tick")
+    .style("top", d => `${(d - FIRST) / (LAST - FIRST) * 100}%`).html(d => `<span>${d}</span><i></i>`);
+  const syncYear = st => {
+    fill.style("height", (st.year - FIRST) / (LAST - FIRST) * 100 + "%");
+    d3.select("#yrOut").text(st.year);
+  };
+  syncYear(A.state);
+
+  A.on((st, keys) => {
+    syncYear(st);
+    if (keys.some(k => k !== "pin" && k !== "pinName")) update(); else drawPin();
+    if (lastEv) showTip(lastEv);           // refresh the tooltip under a stationary mouse
+  });
   update();
 })();
