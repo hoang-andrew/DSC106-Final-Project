@@ -29,6 +29,20 @@
   const imgs = zoomG.append("image")
     .attr("x", 0).attr("y", 0).attr("width", 2 * mapW).attr("height", mapH)
     .attr("preserveAspectRatio", "none").style("image-rendering", "pixelated");
+  // ---- country borders (vector overlay, two copies so they loop with the raster) ----
+  const proj = d3.geoEquirectangular().scale(mapW / (2 * Math.PI)).translate([mapW / 2, mapH / 2]);
+  const geo = d3.geoPath(proj);
+  const bordersG = zoomG.append("g").attr("class", "borders").attr("pointer-events", "none");
+  [0, mapW].forEach(dx => {
+    const c = bordersG.append("g").attr("transform", `translate(${dx},0)`);
+    c.append("path").datum(WORLD.coast).attr("d", geo).attr("class", "halo");
+    c.append("path").datum(WORLD.borders).attr("d", geo).attr("class", "halo");
+    c.append("path").datum(WORLD.coast).attr("d", geo).attr("class", "coast");
+    c.append("path").datum(WORLD.borders).attr("d", geo).attr("class", "border");
+  });
+  d3.select("#bordersToggle").on("change", function () {
+    bordersG.style("display", this.checked ? null : "none");
+  });
   const hit = plot.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "none")
     .attr("pointer-events", "all");
   const pinG = plot.append("g").attr("pointer-events", "none");
@@ -123,13 +137,26 @@
     const r = nLat - 1 - Math.min(nLat - 1, Math.max(0, Math.floor(wy / mapH * nLat)));
     return { r, c };
   }
+  // country under the pointer: bbox prefilter, then exact point-in-polygon on the 50m shapes
+  function countryAt(ev) {
+    const [px, py] = d3.pointer(ev, plot.node());
+    const wx = (((px - cur.x) / cur.k) % mapW + mapW) % mapW, wy = (py - cur.y) / cur.k;
+    const lon = wx / mapW * 360 - 180, lat = Math.max(-90, Math.min(90, 90 - wy / mapH * 180));
+    for (const k of COUNTRIES) {
+      const [w, s, e, n] = k.b;
+      if (lat < s || lat > n) continue;
+      if (w <= e ? (lon < w || lon > e) : (lon < w && lon > e)) continue;
+      if (d3.geoContains({ type: "Feature", geometry: k.g }, [lon, lat])) return k.n;
+    }
+    return null;
+  }
   hit.on("mousemove", ev => {
     const { r, c } = cellAt(ev);
     const v = A.grid(A.state.scn, A.state.thr)[r * nLon + c];
     const txt = v == null ? "Never reached by 2100" : v <= FIRST ? "Already reached in 2000" : `Reached in ${v}`;
     const box = document.getElementById("wrap").getBoundingClientRect();
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
-      .html(`${A.fmtLatLon(r, c)}<br>${txt}<br><em>click to pin this place</em>`);
+      .html(`<strong>${countryAt(ev) || "Ocean / no country"}</strong><br>${A.fmtLatLon(r, c)}<br>${txt}`);
   }).on("mouseleave", () => tip.style("opacity", 0))
     .on("click", ev => A.set({ pin: cellAt(ev) }));
 
