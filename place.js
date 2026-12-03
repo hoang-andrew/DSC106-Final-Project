@@ -47,9 +47,10 @@
     const { scn, thr, year, pin } = A.state;
     const { r, c } = pin;
     const isSD = r === A.SD.r && c === A.SD.c;
-    const place = isSD ? "San Diego" : "This place";
+    const named = A.state.pinName && A.state.pinName !== "your area" ? A.state.pinName : null;
+    const place = named || (isSD ? "San Diego" : "This place");
     const coords = A.fmtLatLon(r, c);
-    d3.select("#placeName").text(isSD ? `San Diego (grid cell at ${coords})` : `Pinned place (${coords})`);
+    d3.select("#placeName").text(named || isSD ? `${place} (grid cell at ${coords})` : `Pinned place (${coords})`);
     rowG.select(".rowbg").attr("class", d => "rowbg" + (d === thr ? " sel" : ""));
     cursor.attr("x1", x(year)).attr("x2", x(year));
 

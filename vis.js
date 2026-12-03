@@ -4,7 +4,7 @@
   const D = A.D;
   const NEVER = "#bbbbbb";       // gray = never reaches the threshold by 2100
   const ALREADY = "#4a1486";     // purple = already past the threshold in 2000
-  const notYet = () => NEVER;      // not-yet cells use the same gray as the 2100 map
+  const notYet = () => "#22304a";
 
   // YlOrRd_r over 2001-2100: early = dark red, late = pale yellow
   const ramp = d3.scaleSequential(d3.interpolateYlOrRd).domain([LAST, FIRST + 1]).clamp(true);
@@ -122,7 +122,7 @@
     d3.select("#title").text(`When does each place reach ${t}°C of warming with ${A.label(s)} emissions?`);
     d3.select("#sub").text(year >= LAST
       ? `${c[0].toFixed(0)}% of the globe's area is already past ${t}°C in the year 2000; ${c[LAST - FIRST].toFixed(0)}% gets there by 2100.`
-      : `In ${year}, ${c[year - FIRST].toFixed(0)}% of the globe's area has passed ${t}°C. Gray cells have not crossed yet.`);
+      : `In ${year}, ${c[year - FIRST].toFixed(0)}% of the globe's area has passed ${t}°C. Dark blue cells have not crossed yet.`);
     paint(A.grid(s, t), year);
     drawPin();
   }
@@ -158,7 +158,7 @@
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
       .html(`<strong>${countryAt(ev) || "Ocean / no country"}</strong><br>${A.fmtLatLon(r, c)}<br>${txt}`);
   }).on("mouseleave", () => tip.style("opacity", 0))
-    .on("click", ev => A.set({ pin: cellAt(ev) }));
+    .on("click", ev => A.set({ pin: cellAt(ev), pinName: null }));
 
   function drawPin() {
     const { r, c } = A.state.pin, worldW = mapW * cur.k;
@@ -174,6 +174,7 @@
 
   // ---- zoom + pan (loops sideways) -----------------------------------------
   const zoom = d3.zoom().scaleExtent([1, 12])
+    .filter(ev => ev.type === "wheel" ? ev.ctrlKey || ev.metaKey : !ev.ctrlKey && !ev.button)
     .extent([[0, 0], [mapW, mapH]])
     .translateExtent([[-Infinity, 0], [Infinity, mapH]])
     .on("zoom", ev => {
@@ -186,9 +187,8 @@
     });
   plot.call(zoom);
   d3.select("#reset").on("click", () => plot.transition().duration(400).call(zoom.transform, d3.zoomIdentity));
-  d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD } }));
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
+  d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD }, pinName: "San Diego" }));
 
-  A.on((st, keys) => { if (keys.some(k => k !== "pin")) update(); else drawPin(); });
+  A.on((st, keys) => { if (keys.some(k => k !== "pin" && k !== "pinName")) update(); else drawPin(); });
   update();
 })();
