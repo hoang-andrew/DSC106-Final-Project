@@ -130,13 +130,22 @@
     birthIn.attr("aria-invalid", raw !== "" && !ok ? "true" : null);
     birthMsg.text(raw !== "" && !ok ? "Enter a year between 1930 and 2025." : "");
     fillText();
+    fillReveal();
   });
 
   const city = d3.select("#city");
   city.selectAll("option").data(CITIES).join("option").attr("value", d => d[0]).text(d => d[0]);
   city.append("option").attr("value", "me").attr("disabled", true).text("My location");
   city.append("option").attr("value", "map").attr("disabled", true).text("Pinned on the map");
+  const ruler = document.createElement("canvas").getContext("2d");
+  function fitCity() {
+    const el = city.node(), cs = getComputedStyle(el);
+    ruler.font = `${cs.fontSize} ${cs.fontFamily}`;
+    el.style.width = Math.ceil(ruler.measureText(el.selectedOptions[0]?.text || "").width) + 24 + "px";
+  }
+  document.fonts.ready.then(fitCity);
   city.on("change", () => {
+    fitCity();
     const d = CITIES.find(k => k[0] === city.property("value"));
     if (d) A.set({ pin: cellOf(d[1], d[2]), pinName: d[0] });
   });
@@ -159,9 +168,24 @@
     if (!keys.includes("pin")) return;
     const match = CITIES.find(k => k[0] === st.pinName);
     city.property("value", match ? match[0] : st.pinName === "your area" ? "me" : isSD() ? "San Diego" : "map");
+    fitCity();
     if (!st.pinName) locMsg.text("");
     fillText();
+    fillReveal();
   });
+
+  const stripes = d3.select("#stripes").attr("viewBox", `0 0 ${LAST - FIRST + 1} 1`).attr("preserveAspectRatio", "none");
+  const heat = d3.scaleSequential(t => d3.interpolateRdBu(1 - t)).domain([0, 100]);
+  stripes.selectAll("rect").data(d3.range(FIRST, LAST + 1)).join("rect")
+    .attr("x", y => y - FIRST).attr("width", 1.02).attr("height", 1).attr("fill", y => heat(pct("ssp585", 1.5, y)));
+
+  const reveal = d3.select("#reveal");
+  function fillReveal() {
+    const { r, c } = A.state.pin, hi = A.placeCross("ssp585", 2, r, c);
+    const a = hi != null && hi > FIRST ? age(hi) : null;
+    if (a == null || a < 0) return reveal.classed("show", false);
+    reveal.html(`Under high emissions, you’ll be ${b(a)} when ${placeName()} crosses 2°C of warming.`).classed("show", true);
+  }
 
   showView("timeline");
   fillText();

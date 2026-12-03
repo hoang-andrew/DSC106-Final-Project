@@ -74,7 +74,7 @@ window.APP = (function () {
   const set = patch => { Object.assign(state, patch); subs.forEach(f => f(state, Object.keys(patch))); };
 
   // Okabe-Ito picks (colour-blind safe), deliberately away from the map's yellow-red ramp
-  const COLOR = { ssp126: "#0072B2", ssp245: "#CC79A7", ssp585: "#D55E00" };
+  const COLOR = { ssp126: "#56B4E9", ssp245: "#CC79A7", ssp585: "#D55E00" };
   const SHORT = { ssp126: "Low", ssp245: "Middle", ssp585: "High" };
   const label = id => D.scenarios.find(s => s.id === id).label;
 

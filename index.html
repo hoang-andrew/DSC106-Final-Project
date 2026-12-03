@@ -4,28 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nobody lives at the global average: when does your place cross a warming line?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="hero">
-  <p class="kicker">DSC 106 · Fall 2026 · Explorable explanation</p>
-  <h1>Nobody lives at the global average.</h1>
-  <p class="lede">Headlines say the world is heading for “1.5°C of warming.” But that is one number for the whole planet.
-    <strong>When does <em>your</em> place cross that line, and does it matter which future we pick?</strong></p>
-
-  <form class="you" id="you" onsubmit="return false">
-    <p class="you-title">Make it about you</p>
-    <label>I was born in
-      <input id="birth" type="number" inputmode="numeric" min="1930" max="2025" placeholder="2005" aria-describedby="birthMsg">
-    </label>
-    <label>and I live near
-      <select id="city"></select>
-    </label>
-    <button id="locate" type="button">Use my location</button>
-    <p id="birthMsg" class="msg" aria-live="polite"></p>
-    <p id="locMsg" class="msg" aria-live="polite"></p>
-  </form>
-  <a class="start" href="#scrolly">Scroll to start ↓</a>
+<header class="intro">
+  <svg id="stripes" aria-hidden="true"></svg>
+  <div class="intro-inner">
+    <h1>Nobody lives at the global average</h1>
+    <form class="you" id="you" onsubmit="return false">
+      <p class="madlib">
+        <label for="birth">I was born in</label>
+        <input id="birth" type="number" inputmode="numeric" min="1930" max="2025" placeholder="year" aria-describedby="birthMsg">
+        <br>
+        <label for="city">and I live near</label>
+        <select id="city"></select>
+      </p>
+      <button id="locate" class="linkish" type="button">Use my location</button>
+      <p id="birthMsg" class="msg" aria-live="polite"></p>
+      <p id="locMsg" class="msg" aria-live="polite"></p>
+    </form>
+    <p id="reveal" class="reveal" aria-live="polite"></p>
+    <p class="lede">Headlines say the world is heading for “1.5°C of warming.” That is one number for the whole planet.
+      When does <em>your</em> place cross that line, and does it matter which future we pick?</p>
+    <a class="start" href="#scrolly">Scroll to see what that means ↓</a>
+  </div>
+  <p class="stripes-key">Each stripe is a year from 2000 to 2100, colored by how much of the globe has passed 1.5°C under high emissions.</p>
 </header>
 
 <section id="scrolly">
@@ -101,7 +107,7 @@
     <ul>
       <li><strong>Data:</strong> CMIP6 monthly near-surface air temperature (<code>tas</code>, table Amon) from one model (GFDL-ESM4, run r1i1p1f1): historical plus SSP1-2.6 (low), SSP2-4.5 (middle) and SSP5-8.5 (high), from the public Google Cloud CMIP6 catalog.</li>
       <li><strong>Warming</strong> is the change vs the 1850-1900 average of the same grid cell, averaged to years, then smoothed with a 10-year centered average so one hot year cannot count as a crossing (the last few years use shorter windows).</li>
-      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Pale = not yet, at the year you scrubbed to.</li>
+      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Dark blue = not yet, at the year you scrubbed to.</li>
       <li><strong>Timeline:</strong> the share of the globe’s area (cos-latitude weighted) whose crossing year is at or before each year.</li>
       <li><strong>Pinned place:</strong> the median crossing year of the 3×3 cells (about 3° × 3°) around the pin, because single cells are noisy. The San Diego cell’s center is just offshore, so this is a coastal-ocean estimate; land inland warms faster.</li>
       <li><strong>Your birth year and location</strong> never leave your browser. Location is rounded to the 1° grid cell it falls in.</li>
