@@ -1,5 +1,3 @@
-// Scroll story: each text step sets the shared state (view, path, threshold, year).
-// The three views redraw themselves from APP, so this file never touches their SVGs.
 (function () {
   const A = APP, { FIRST, LAST, STEP } = A;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -20,8 +18,6 @@
   ];
 
   let birth = null;
-
-  // ---- which view the sticky graphic shows ---------------------------------
   const panels = d3.selectAll(".panel");
   const tabs = d3.selectAll(".tabs button");
   function showView(v) {
@@ -29,8 +25,6 @@
     tabs.attr("aria-selected", function () { return String(this.dataset.view === v); });
   }
   tabs.on("click", function () { showView(this.dataset.view); });
-
-  // ---- animate the year between two values (skipped for reduced motion) ----
   let tween = null;
   const stopTween = () => { if (tween) { tween.stop(); tween = null; } };
   function playYears(from, to) {
@@ -44,8 +38,6 @@
       if (t === 1) stopTween();
     });
   }
-
-  // ---- numbers for the step text, always read from the data --------------
   const pct = (s, t, y) => Math.round(A.cum(s, t)[y - FIRST]);
   const age = y => (birth ? y - birth : null);
   const isSD = () => A.state.pin.r === A.SD.r && A.state.pin.c === A.SD.c;
@@ -130,8 +122,6 @@
 
   scrollama().setup({ step: ".story-step", offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
     .onStepEnter(enter);
-
-  // ---- "make it about you" inputs ----------------------------------------
   const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
   birthIn.on("input", () => {
     const raw = birthIn.property("value"), v = +raw;
