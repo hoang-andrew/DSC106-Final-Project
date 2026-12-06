@@ -66,22 +66,24 @@
       },
     },
     place: {
-      view: "map", scn: "ssp585", thr: 2, year: 2100,
+      view: "map", scn: "ssp585", thr: 1.5, year: 2100,
       text: () => {
         const { r, c } = A.state.pin, name = placeName();
-        const hi = A.placeCross("ssp585", 2, r, c), lo = A.placeCross("ssp126", 2, r, c);
+        const hi = A.placeCross("ssp585", 1.5, r, c), lo = A.placeCross("ssp126", 1.5, r, c);
         let s = `What you live through depends on where you stand and what we choose. `;
-        if (hi == null) s += `${cap(name)} doesn’t reach 2°C by 2100, even under high emissions.`;
-        else if (hi <= FIRST) s += `${cap(name)} was already past 2°C by 2000.`;
+        if (hi == null) s += `${cap(name)} doesn’t reach 1.5°C by 2100, even under high emissions.`;
+        else if (hi <= FIRST) s += `${cap(name)} was already past 1.5°C by 2000.`;
         else {
           const now = new Date().getFullYear(), past = hi <= now;
           const a = age(hi);
-          s += `Under high emissions, ${name} ${past ? "crossed" : "crosses"} 2°C in ${b(hi)}`;
+          s += `Under high emissions, ${name} ${past ? "crossed" : "crosses"} 1.5°C in ${b(hi)}`;
           if (a != null && a >= 0) s += past ? `, when you were ${b(a)}. ` : `, when you’ll be ${b(a)}. `;
           else if (a != null) s += `, ${b(-a)} year${-a === 1 ? "" : "s"} before you were born. `;
           else s += past ? ". " : `, ${hi - now} years from now. `;
-          s += lo == null ? `Under low emissions, it ${b("never gets there")} this century.`
-            : `Under low emissions, that moves to ${b(lo)}.`;
+          if (lo == null) s += `Under low emissions, it ${b("never gets there")} this century.`;
+          else if (past) s += `That one is already locked in, whichever path we choose.`;
+          else if (lo <= hi + 5) s += `Under low emissions it’s ${b(lo)}, about the same: the paths haven’t pulled apart yet, and natural variation can shift one place by a few years either way.`;
+          else s += `Under low emissions, that moves to ${b(lo)}.`;
         }
         return s;
       },

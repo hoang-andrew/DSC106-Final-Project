@@ -70,7 +70,7 @@ a { color: inherit; }
 .borders .border { stroke: #4d4d4d; stroke-width: 0.6px; stroke-opacity: 1; }
 .intro { position: relative; margin: 0 -20px; }
 .intro-page { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; text-align: center; padding: 60px 20px 80px; box-sizing: border-box; scroll-snap-align: start; }
+  justify-content: center; text-align: center; padding: 80px 20px; box-sizing: border-box; scroll-snap-align: start; position: relative; }
 html { scroll-snap-type: y proximity; }
 #stripes { position: absolute; top: 0; left: 0; width: 100%; height: 16px; }
 .intro-inner { max-width: 760px; }
@@ -97,10 +97,16 @@ html { scroll-snap-type: y proximity; }
   transition: opacity .6s, transform .6s; }
 .reveal.show { opacity: 1; transform: none; }
 .reveal strong { color: var(--hot); font-weight: 600; }
-.lede { margin: 0 auto 28px; max-width: 560px; color: var(--muted); font-size: 1.05rem; }
+.lede { margin: 0 auto; max-width: 560px; color: var(--muted); font-size: 1.05rem; }
+.byline { margin: 0 auto; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); opacity: .8; }
 .lede em { color: var(--fg); }
 .start { display: inline-block; margin-top: 30px; color: var(--hot); text-decoration: none; font-size: .95rem; }
 .next { display: inline-block; color: var(--hot); text-decoration: none; font-size: .95rem; }
+/* scroll links hang just below the content without taking part in its layout, so the content stays centered */
+.intro-page .intro-inner { position: relative; }
+.intro-page .start { position: absolute; top: 100%; left: 0; right: 0; margin: 28px 0 0; text-align: center; }
+/* page 1: byline and scroll link hang below the centered headline + hook without shifting it */
+.below { position: absolute; top: 100%; left: 0; right: 0; margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .start:hover, .next:hover { text-decoration: underline; }
 .stripes-key { position: absolute; bottom: 18px; left: 0; right: 0; margin: 0; font-size: .75rem; color: var(--muted); opacity: .7; }
 button:disabled { opacity: .6; cursor: progress; }
