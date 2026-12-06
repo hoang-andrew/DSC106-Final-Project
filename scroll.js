@@ -74,9 +74,12 @@
         if (hi == null) s += `${cap(name)} doesn’t reach 2°C by 2100, even under high emissions.`;
         else if (hi <= FIRST) s += `${cap(name)} was already past 2°C by 2000.`;
         else {
-          s += `Under high emissions, ${name} crosses 2°C in ${b(hi)}`;
+          const now = new Date().getFullYear(), past = hi <= now;
           const a = age(hi);
-          s += a != null && a >= 0 ? `, when you’ll be ${b(a)}. ` : `, ${hi - 2026} years from now. `;
+          s += `Under high emissions, ${name} ${past ? "crossed" : "crosses"} 2°C in ${b(hi)}`;
+          if (a != null && a >= 0) s += past ? `, when you were ${b(a)}. ` : `, when you’ll be ${b(a)}. `;
+          else if (a != null) s += `, ${b(-a)} year${-a === 1 ? "" : "s"} before you were born. `;
+          else s += past ? ". " : `, ${hi - now} years from now. `;
           s += lo == null ? `Under low emissions, it ${b("never gets there")} this century.`
             : `Under low emissions, that moves to ${b(lo)}.`;
         }
@@ -116,6 +119,14 @@
 
   scrollama().setup({ step: ".story-step", progress: true, offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
     .onStepEnter(enter).onStepProgress(progress);
+
+  // "Scroll to see what that means" glides to the first story card instead of jumping to the top of the map
+  document.querySelector(".start").addEventListener("click", e => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // let the browser's instant anchor jump happen
+    e.preventDefault();
+    document.querySelector('.story-step[data-step="and"]').scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
   const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
   birthIn.on("input", () => {
     const raw = birthIn.property("value"), v = +raw;
@@ -176,10 +187,24 @@
 
   const reveal = d3.select("#reveal");
   function fillReveal() {
-    const { r, c } = A.state.pin, hi = A.placeCross("ssp585", 2, r, c);
-    const a = hi != null && hi > FIRST ? age(hi) : null;
-    if (a == null || a < 0) return reveal.classed("show", false);
-    reveal.html(`Under high emissions, you’ll be ${b(a)} when ${placeName()} crosses 2°C of warming.`).classed("show", true);
+    const { r, c } = A.state.pin, hi = A.placeCross("ssp585", 1.5, r, c);
+    if (hi == null || birth == null) return reveal.classed("show", false);
+    const now = new Date().getFullYear(), name = placeName();
+    const yrs = n => `${n} year${n === 1 ? "" : "s"}`;
+    let s;
+    if (hi <= FIRST) {
+      // the data starts in 2000, so the true crossing year is unknown
+      s = birth > FIRST
+        ? `${cap(name)} had already crossed 1.5°C of warming before you were born.`
+        : `${cap(name)} had already crossed 1.5°C of warming by 2000, when you were ${b(FIRST - birth)}.`;
+    } else {
+      const a = hi - birth;
+      if (a < 0) s = `${cap(name)} crossed 1.5°C of warming ${b(yrs(-a))} before you were born.`;
+      else if (a === 0) s = `${cap(name)} crossed 1.5°C of warming in the year you were born.`;
+      else if (hi <= now) s = `You were ${b(a)} when ${name} crossed 1.5°C of warming.`;
+      else s = `Under high emissions, you’ll be ${b(a)} when ${name} crosses 1.5°C of warming.`;
+    }
+    reveal.html(s).classed("show", true);
   }
 
   showView("map");

@@ -12,25 +12,36 @@
 <body>
 <header class="intro">
   <svg id="stripes" aria-hidden="true"></svg>
-  <div class="intro-inner">
-    <h1>Nobody lives at the global average</h1>
-    <form class="you" id="you" onsubmit="return false">
-      <p class="madlib">
-        <label for="birth">I was born in</label>
-        <input id="birth" type="number" inputmode="numeric" min="1930" max="2025" placeholder="year" aria-describedby="birthMsg">
-        <br>
-        <label for="city">and I live near</label>
-        <select id="city"></select>
-      </p>
-      <button id="locate" class="linkish" type="button">Use my location</button>
-      <p id="birthMsg" class="msg" aria-live="polite"></p>
-      <p id="locMsg" class="msg" aria-live="polite"></p>
-    </form>
-    <p id="reveal" class="reveal" aria-live="polite"></p>
-    <p class="lede">Headlines say the world is heading for “1.5°C of warming.” That is one number for the whole planet.
-      When does <em>your</em> place cross that line, and does it matter which future we pick?</p>
-    <a class="start" href="#scrolly">Scroll to see what that means ↓</a>
-  </div>
+
+  <!-- PAGE 1: headline + hook -->
+  <section class="intro-page" id="top">
+    <div class="intro-inner">
+      <h1>Nobody lives at the global average</h1>
+      <p class="lede">Headlines say the world is heading for “1.5°C of warming.” That is one number for the whole planet.
+        When does <em>your</em> place cross that line, and does it matter which future we pick?</p>
+      <a class="next" href="#about">Find out for your place ↓</a>
+    </div>
+  </section>
+
+  <!-- PAGE 2: birth year + city -->
+  <section class="intro-page" id="about">
+    <div class="intro-inner">
+      <form class="you" id="you" onsubmit="return false">
+        <p class="madlib">
+          <label for="birth">I was born in</label>
+          <input id="birth" type="number" inputmode="numeric" min="1930" max="2025" placeholder="year" aria-describedby="birthMsg">
+          <br>
+          <label for="city">and I live near</label>
+          <select id="city"></select>
+        </p>
+        <button id="locate" class="linkish" type="button">Use my location</button>
+        <p id="birthMsg" class="msg" aria-live="polite"></p>
+        <p id="locMsg" class="msg" aria-live="polite"></p>
+      </form>
+      <p id="reveal" class="reveal" aria-live="polite"></p>
+      <a class="start" href="#scrolly">Scroll to see what that means ↓</a>
+    </div>
+  </section>
   <!-- <p class="stripes-key">Each stripe is a year from 2000 to 2100, colored by how much of the globe has passed 1.5°C under high emissions.</p> -->
 </header>
 
