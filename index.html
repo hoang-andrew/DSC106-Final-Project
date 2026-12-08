@@ -52,7 +52,6 @@
   <div class="graphic">
     <div id="wrap">
       <svg id="chart" role="img" aria-label="Map of the year each place first reaches the selected warming threshold"></svg>
-      <div id="tip"></div>
     </div>
     <div class="zoombtns" role="group" aria-label="Map zoom">
       <button id="zin" type="button" aria-label="Zoom in">+</button>
@@ -60,13 +59,12 @@
       <button id="zplace" type="button">Your place</button>
       <button id="zworld" type="button">World</button>
     </div>
-    <div class="yearrail" aria-hidden="true">
-      <output id="yrOut"></output>
-      <div id="yr"></div>
-    </div>
+    <div class="yearrail" aria-hidden="true"></div>
   </div>
 
   <div class="steps">
+    <!-- year ruler; the "now" line sits on the current year's tick (vis.js moves it) -->
+    <div id="yr" aria-hidden="true"><div class="nowline"><output id="yrOut"></output></div></div>
     <div class="story-step" data-step="and"><p class="beat"><span>AND</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="surprise"><p class="beat"><span>SURPRISE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="but"><p class="beat"><span>BUT</span></p><p class="txt"></p></div>
@@ -110,6 +108,9 @@
     <p class="aside">Hold Ctrl (or ⌘) and scroll, or pinch, to zoom the map. Drag to pan (it loops sideways), double-click to zoom in.</p>
   </details>
 </main>
+
+<!-- tooltip lives at the page level so it can sit above the story boxes and year rail -->
+<div id="tip" role="tooltip"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/scrollama@3.2.0/build/scrollama.min.js"></script>

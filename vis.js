@@ -97,13 +97,27 @@
     // gray cells (not reached yet) still get a tooltip, just without a "reached" line;
     // the crossing year is only revealed once the map's year has reached it
     const txt = v == null || v > A.state.year ? "" : v <= FIRST && !EXACT ? "Already reached in 2000" : `Reached in ${v}`;
-    const box = wrap.getBoundingClientRect();
-    tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
-      .html(`<strong>${countryAt(ev) || "Ocean"}</strong><br>${A.fmtLatLon(r, c)}` + (txt ? `<br>${txt}` : ""));
+    tip.html(`<strong>${countryAt(ev) || "Ocean"}</strong><br>${A.fmtLatLon(r, c)}` + (txt ? `<br>${txt}` : ""))
+      .style("opacity", 1);
+    // below-right of the pointer; flip left / above when that would go off screen, and never past the edges
+    const GAP = 14, PAD = 8, n = tip.node(), w = n.offsetWidth, h = n.offsetHeight;
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    let x = ev.clientX + GAP, y = ev.clientY + GAP;
+    if (x + w > vw - PAD) x = ev.clientX - GAP - w;
+    if (y + h > vh - PAD) y = ev.clientY - GAP - h;
+    tip.style("left", Math.max(PAD, Math.min(vw - PAD - w, x)) + "px")
+      .style("top", Math.max(PAD, Math.min(vh - PAD - h, y)) + "px");
   }
   hit.on("mousemove", ev => { lastEv = ev; showTip(ev); })
     .on("mouseleave", () => { lastEv = null; tip.style("opacity", 0); })
     .on("click", ev => A.set({ pin: cellAt(ev), pinName: null }));
+  // scrolling can slide a story box (or the end of the page) under a pointer that hasn't moved: hide the tip then
+  addEventListener("scroll", () => {
+    if (lastEv && document.elementFromPoint(lastEv.clientX, lastEv.clientY) !== hit.node()) {
+      lastEv = null;
+      tip.style("opacity", 0);
+    }
+  }, { passive: true });
 
   function drawPin() {
     const { r, c } = A.state.pin, worldW = mapW * cur.k;
@@ -184,14 +198,24 @@
     if (Math.abs(W - oldW) > 2 || Math.abs(H - oldH) > 120) applyFocus(false);
   }).observe(wrap);
 
-  // ---- year rail: full-height, a mark every decade. Display only; the story scroll moves it. ----
+  // ---- year ruler: scrolls with the story (scroll.js sets its size). A mark every year, longer every 5 and 10. ----
   const rail = d3.select("#yr");
   rail.append("div").attr("class", "yr-line");
   const fill = rail.append("div").attr("class", "yr-fill");
+  rail.selectAll("i.yr-minor").data(d3.range(FIRST, LAST + 1).filter(y => y % 10)).join("i")
+    .attr("class", d => "yr-minor" + (d % 5 ? "" : " mid")).style("top", d => `${(d - FIRST) / (LAST - FIRST) * 100}%`);
   rail.selectAll("div.yr-tick").data(d3.range(FIRST, LAST + 1, 10)).join("div").attr("class", "yr-tick")
-    .style("top", d => `${(d - FIRST) / (LAST - FIRST) * 100}%`).html(d => `<span>${d}</span><i></i>`);
+    .style("top", d => `${(d - FIRST) / (LAST - FIRST) * 100}%`).html(`<i></i>`);   // decade ticks, no labels
+  const nowLine = rail.select(".nowline");
+  // the line and fill move smoothly with the scroll (scroll.js calls this every frame with a fractional year);
+  // the number on the line shows the whole year
+  A.moveRuler = y => {
+    const at = (Math.max(FIRST, Math.min(LAST, y)) - FIRST) / (LAST - FIRST) * 100 + "%";
+    fill.style("height", at);
+    nowLine.style("top", at);
+  };
+  A.moveRuler(A.state.year);
   const syncYear = st => {
-    fill.style("height", (st.year - FIRST) / (LAST - FIRST) * 100 + "%");
     d3.select("#yrOut").text(st.year);
   };
   syncYear(A.state);

@@ -70,7 +70,7 @@
       },
     },
     place: {
-      view: "map", focus: "pin", scn: "ssp585", thr: 1.5, year: 2100,
+      view: "map", scn: "ssp585", thr: 1.5, year: 2100,   // no focus: the map stays as it is (use "Your place" to zoom in)
       text: () => {
         const { r, c } = A.state.pin, name = placeName(), now = new Date().getFullYear();
         const cross = (sc, t) => A.placeCross(sc, t, r, c);
@@ -129,6 +129,61 @@
   const steps = d3.selectAll(".story-step");
   function fillText() {
     steps.each(function () { d3.select(this).select(".txt").html(STEPS[this.dataset.step].text()); });
+    layoutTimeline();
+  }
+
+  // ---- timeline: the year ruler scrolls with the story at PX_PER_YEAR px per year ----------------------
+  // A step with a year range (`from` to `year`) is exactly as tall as that range, so its box sits at its start
+  // year on the ruler and scrolling through it moves the year evenly. A box taller than its range (SURPRISE is
+  // only 5 years) nudges the next box down so they never overlap; the brackets still mark the true ranges.
+  const PX_PER_YEAR = 22;
+  const yearRuler = document.getElementById("yr");
+  let scroller = null;
+  function layoutTimeline() {
+    let rulerTop = null, prevBottom = -Infinity;
+    steps.each(function () {
+      const s = STEPS[this.dataset.step], timed = s.from != null;
+      this.classList.toggle("timed", timed);
+      if (!timed) return;
+      this.style.height = (s.year - s.from) * PX_PER_YEAR + "px";
+      this.style.paddingTop = "0px";
+      const top = this.offsetTop;
+      if (rulerTop == null) rulerTop = top;
+      const pad = Math.max(0, Math.ceil(prevBottom + 14 - top));
+      this.style.paddingTop = pad + "px";
+      const last = this.lastElementChild;
+      prevBottom = top + last.offsetTop + last.offsetHeight;
+    });
+    yearRuler.style.top = rulerTop + "px";
+    yearRuler.style.height = (LAST - FIRST) * PX_PER_YEAR + "px";
+    if (scroller) scroller.resize();
+  }
+  addEventListener("resize", layoutTimeline);
+  document.fonts.ready.then(layoutTimeline);
+
+  // The year follows the scroll but glides toward it instead of jumping, so the map steps through every year
+  // (a wheel click is ~55 px in the story, about 3 years in the 2030-2060 and 2060-2100 steps; the scrollbar can jump further).
+  const YEAR_EASE_MS = 60;    // smaller = snappier, larger = smoother
+  let targetYear = FIRST, shownYear = FIRST, yearRaf = null, lastFrame = 0;
+  function goYear(y) {
+    targetYear = y;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      shownYear = y;
+      A.moveRuler(y);
+      if (Math.round(y) !== A.state.year) A.set({ year: Math.round(y) });
+      return;
+    }
+    if (!yearRaf) { lastFrame = performance.now(); yearRaf = requestAnimationFrame(glideYear); }
+  }
+  function glideYear(now) {
+    const dt = Math.min(now - lastFrame, 100);
+    lastFrame = now;
+    shownYear += (targetYear - shownYear) * (1 - Math.exp(-dt / YEAR_EASE_MS));
+    if (Math.abs(targetYear - shownYear) < 0.02) shownYear = targetYear;
+    A.moveRuler(shownYear);                      // the ruler line glides; the map and number change on whole years
+    const y = Math.round(shownYear);
+    if (y !== A.state.year) A.set({ year: y });
+    yearRaf = shownYear === targetYear ? null : requestAnimationFrame(glideYear);
   }
 
   function enter({ element, direction }) {
@@ -139,27 +194,30 @@
     if (s.scn) patch.scn = s.scn;
     if (s.thr != null) patch.thr = s.thr;
     if (s.focus) patch.focus = s.focus;
-    // start of the range when scrolling down into a step, end of it when scrolling back up
-    if (s.year != null) patch.year = s.from != null && direction === "down" ? s.from : s.year;
     if (Object.keys(patch).length) A.set(patch);
+    // start of the range when scrolling down into a step, end of it when scrolling back up
+    if (s.year != null) goYear(s.from != null && direction === "down" ? s.from : s.year);
   }
 
-  // scrolling through a step moves the year slider from `from` to `year`
+  // scrolling through a step moves the year from `from` to `year`
   function progress({ element, progress: p }) {
     const s = STEPS[element.dataset.step];
     if (s.from == null) return;
-    const y = Math.round(s.from + (s.year - s.from) * p);
-    if (y !== A.state.year) A.set({ year: y });
+    goYear(s.from + (s.year - s.from) * p);
   }
 
   const OFFSET = matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6, firstStep = document.querySelector('.story-step[data-step="and"]');
-  scrollama().setup({ step: ".story-step", progress: true, offset: OFFSET })
+  // size the timeline before scrollama measures the steps: scrollama 3.2 drops a step's progress updates if the
+  // step's height changes after setup (the timed steps keep a fixed height after this; box nudges use padding)
+  fillText();
+  scroller = scrollama();
+  scroller.setup({ step: ".story-step", progress: true, offset: OFFSET })
     .onStepEnter(enter).onStepProgress(progress)
     // scrolling back above the first step (even in one jump) puts the map back at the start: year 2000, nothing highlighted
     .onStepExit(({ direction }) => {
       if (direction !== "up" || firstStep.getBoundingClientRect().top <= innerHeight * OFFSET) return;
       steps.classed("is-active", false);
-      A.set({ year: FIRST });
+      goYear(FIRST);
     });
 
   // "Scroll to see what that means" glides to the point where the map locks at the top of the screen; the story starts from there
@@ -168,6 +226,85 @@
     e.preventDefault();
     document.getElementById("scrolly").scrollIntoView({ behavior: "smooth", block: "start" });
   });
+
+  // ---- mouse wheel ----------------------------------------------------------------------------------
+  // Intro: one wheel click = one page. Stops: the title page, the birth-year/city page, and the point where the
+  // map locks (the start of the story). Story and below: each click moves a shorter distance and settles fast.
+  // Touch screens, the scrollbar and the keyboard are unaffected.
+  const docTop = el => el.getBoundingClientRect().top + scrollY;
+  const introStops = () => [...document.querySelectorAll(".intro-page"), document.getElementById("scrolly")].map(el => Math.round(docTop(el)));
+  let anim = null, quietUntil = 0, lastWheel = 0;
+  function glideTo(y, ms = 380) {
+    if (anim) cancelAnimationFrame(anim);
+    anim = null;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: y, behavior: "instant" });
+    const y0 = scrollY, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 3);
+    const tick = now => {
+      const p = Math.min(1, (now - t0) / ms);
+      scrollTo({ top: y0 + (y - y0) * ease(p), behavior: "instant" });
+      anim = p < 1 ? requestAnimationFrame(tick) : null;
+      if (!anim) quietUntil = performance.now() + 150;   // swallow the tail of a swipe that outlasts the glide
+    };
+    anim = requestAnimationFrame(tick);
+  }
+
+  const STORY_WHEEL = 0.33;    // story distance per click, as a share of the browser's usual: 0.33 x 100 px = 33 px = 1.5 years
+  const STORY_EASE_MS = 45;    // how quickly each click settles: motion stops ~0.2 s after the last click
+  let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0;
+  function storyGlide(now) {
+    const dt = Math.min(now - storyFrame, 50);
+    storyFrame = now;
+    storyPos += (storyTarget - storyPos) * (1 - Math.exp(-dt / STORY_EASE_MS));
+    if (Math.abs(storyTarget - storyPos) < 0.5) storyPos = storyTarget;
+    scrollTo({ top: storyPos, behavior: "instant" });
+    storyRaf = storyPos === storyTarget ? null : requestAnimationFrame(storyGlide);
+  }
+  // Story wheel: smooth, free scrolling (a notch moves STORY_WHEEL of the browser's usual distance). Once the page has
+  // been still for SNAP_IDLE_MS, it glides to the nearest year so a ruler tick sits exactly on the "now" line.
+  function storyWheel(ev, storyTop) {
+    const px = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? innerHeight : 1);   // lines (Firefox) / pages to px
+    if (!storyRaf) storyPos = storyTarget = scrollY;    // start from wherever the page is now
+    const max = document.documentElement.scrollHeight - innerHeight;
+    storyTarget = Math.max(storyTop, Math.min(max, storyTarget + px * STORY_WHEEL));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: storyTarget, behavior: "instant" });
+    if (!storyRaf) { storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide); }
+  }
+
+  const SNAP_IDLE_MS = 400;    // how long the page must sit still before it snaps to a year
+  let snapTimer = null;
+  function snapToYear() {
+    if (storyRaf || anim || innerWidth <= 860) return;           // still moving, or phone layout (no ruler)
+    const origin = docTop(yearRuler) - OFFSET * innerHeight;     // scroll position where 2000 sits on the line
+    const end = origin + (LAST - FIRST) * PX_PER_YEAR, y = scrollY;
+    if (y < origin - PX_PER_YEAR / 2 || y > end + PX_PER_YEAR / 2) return;   // outside the ruler: leave it
+    const t = Math.max(origin, Math.min(end, origin + Math.round((y - origin) / PX_PER_YEAR) * PX_PER_YEAR));
+    if (Math.abs(t - y) < 1) return;
+    storyPos = y; storyTarget = t;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: t, behavior: "instant" });
+    storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide);
+  }
+  // every scroll (wheel, scrollbar, keys) restarts the wait; the snap's own glide ends on a year, so it stops there
+  addEventListener("scroll", () => { clearTimeout(snapTimer); snapTimer = setTimeout(snapToYear, SNAP_IDLE_MS); }, { passive: true });
+
+  let introGesture = false;
+  addEventListener("wheel", ev => {
+    if (ev.ctrlKey || ev.metaKey || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+    const now = performance.now(), gap = now - lastWheel;
+    lastWheel = now;
+    if (gap >= 200) introGesture = false;              // a pause ends a gesture
+    const s = introStops(), storyTop = s[s.length - 1], y = scrollY, down = ev.deltaY > 0;
+    ev.preventDefault();
+    if (down ? y >= storyTop - 2 : y > storyTop + 2) {
+      // story and below. The rest of a spin that just snapped onto the story start doesn't carry on into it.
+      if (anim || introGesture) return;
+      return storyWheel(ev, storyTop);
+    }
+    introGesture = true;
+    // one move per gesture: ignore the rest of a trackpad swipe or a fast wheel spin, and anything mid-glide
+    if (anim || storyRaf || now < quietUntil || gap < 200) return;
+    const target = down ? s.find(v => v > y + 2) : [...s].reverse().find(v => v < y - 2);
+    if (target != null) glideTo(target);
+  }, { passive: false });
 
   const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
   birthIn.on("input", () => {
@@ -251,5 +388,6 @@
 
   showView("map");
   A.set({ year: FIRST });
+  A.moveRuler(FIRST);   // the line waits on the 2000 mark until the story starts
   fillText();
 })();
