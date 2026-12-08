@@ -49,22 +49,41 @@
 </header>
 
 <section id="scrolly">
-  <div class="graphic">
-    <div id="wrap">
-      <svg id="chart" role="img" aria-label="Map of the year each place first reaches the selected warming threshold"></svg>
-    </div>
-    <div class="zoombtns" role="group" aria-label="Map zoom">
+  <!-- map buttons, top right; kept outside the map so they stay above the story boxes scrolling under them -->
+  <div class="zoombtns">
+    <div class="row" role="group" aria-label="Map zoom">
       <button id="zin" type="button" aria-label="Zoom in">+</button>
       <button id="zout" type="button" aria-label="Zoom out">−</button>
       <button id="zplace" type="button">Your place</button>
       <button id="zworld" type="button">World</button>
+    </div>
+  </div>
+  <div class="graphic">
+    <div id="wrap">
+      <svg id="chart" role="img" aria-label="Map of the year each place first reaches the selected warming threshold"></svg>
+    </div>
+    <!-- the two charts, bottom left; both follow the year on the ruler -->
+    <div class="charts">
+      <figure class="chart">
+        <figcaption id="tlTitle"></figcaption>
+        <svg id="timeline" role="img" aria-label="Share of the globe past the threshold by year, for each emissions path"></svg>
+        <p id="tlReadout" class="readout"></p>
+      </figure>
+      <figure class="chart">
+        <figcaption id="placeName"></figcaption>
+        <svg id="place" role="img" aria-label="Year the pinned place crosses each threshold, for each emissions path"></svg>
+        <p id="placeReadout" class="readout"></p>
+      </figure>
     </div>
     <div class="yearrail" aria-hidden="true"></div>
   </div>
 
   <div class="steps">
     <!-- year ruler; the "now" line sits on the current year's tick (vis.js moves it) -->
-    <div id="yr" aria-hidden="true"><div class="nowline"><output id="yrOut"></output></div></div>
+    <div id="yr" aria-hidden="true">
+      <div class="fillclip"><div class="fillstick"></div></div>   <!-- orange fill above the line (CSS only) -->
+      <div class="nowline"><output id="yrOut"></output></div>
+    </div>
     <div class="story-step" data-step="and"><p class="beat"><span>AND</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="surprise"><p class="beat"><span>SURPRISE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="but"><p class="beat"><span>BUT</span></p><p class="txt"></p></div>
@@ -120,8 +139,8 @@
 <!-- after running the notebook's series export cell, add: <script src="data/series_data.js"></script> (adds global-average markers) -->
 <script src="state.js"></script>
 <script src="vis.js"></script>
-<!-- <script src="timeline.js"></script> -->
-<!-- <script src="place.js"></script> -->
+<script src="timeline.js"></script>
+<script src="place.js"></script>
 <script src="scroll.js"></script>
 </body>
 </html>

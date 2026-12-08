@@ -201,20 +201,13 @@
   // ---- year ruler: scrolls with the story (scroll.js sets its size). A mark every year, longer every 5 and 10. ----
   const rail = d3.select("#yr");
   rail.append("div").attr("class", "yr-line");
-  const fill = rail.append("div").attr("class", "yr-fill");
   rail.selectAll("i.yr-minor").data(d3.range(FIRST, LAST + 1).filter(y => y % 10)).join("i")
     .attr("class", d => "yr-minor" + (d % 5 ? "" : " mid")).style("top", d => `${(d - FIRST) / (LAST - FIRST) * 100}%`);
   rail.selectAll("div.yr-tick").data(d3.range(FIRST, LAST + 1, 10)).join("div").attr("class", "yr-tick")
     .style("top", d => `${(d - FIRST) / (LAST - FIRST) * 100}%`).html(`<i></i>`);   // decade ticks, no labels
-  const nowLine = rail.select(".nowline");
-  // the line and fill move smoothly with the scroll (scroll.js calls this every frame with a fractional year);
-  // the number on the line shows the whole year
-  A.moveRuler = y => {
-    const at = (Math.max(FIRST, Math.min(LAST, y)) - FIRST) / (LAST - FIRST) * 100 + "%";
-    fill.style("height", at);
-    nowLine.style("top", at);
-  };
-  A.moveRuler(A.state.year);
+  // the year line and the orange fill above it are held in place by CSS (position: sticky), so they never lag.
+  // scroll.js still calls A.moveRuler with the fractional year at the line; the charts (timeline.js, place.js) hook in.
+  A.moveRuler = () => {};
   const syncYear = st => {
     d3.select("#yrOut").text(st.year);
   };

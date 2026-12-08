@@ -138,6 +138,7 @@
   // only 5 years) nudges the next box down so they never overlap; the brackets still mark the true ranges.
   const PX_PER_YEAR = 22;
   const yearRuler = document.getElementById("yr");
+  const rulerOn = () => yearRuler.offsetHeight > 0;   // the ruler is hidden on phones
   let scroller = null;
   function layoutTimeline() {
     let rulerTop = null, prevBottom = -Infinity;
@@ -169,7 +170,6 @@
     targetYear = y;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       shownYear = y;
-      A.moveRuler(y);
       if (Math.round(y) !== A.state.year) A.set({ year: Math.round(y) });
       return;
     }
@@ -180,7 +180,6 @@
     lastFrame = now;
     shownYear += (targetYear - shownYear) * (1 - Math.exp(-dt / YEAR_EASE_MS));
     if (Math.abs(targetYear - shownYear) < 0.02) shownYear = targetYear;
-    A.moveRuler(shownYear);                      // the ruler line glides; the map and number change on whole years
     const y = Math.round(shownYear);
     if (y !== A.state.year) A.set({ year: y });
     yearRaf = shownYear === targetYear ? null : requestAnimationFrame(glideYear);
@@ -196,17 +195,19 @@
     if (s.focus) patch.focus = s.focus;
     if (Object.keys(patch).length) A.set(patch);
     // start of the range when scrolling down into a step, end of it when scrolling back up
-    if (s.year != null) goYear(s.from != null && direction === "down" ? s.from : s.year);
+    // the year comes from the ruler (placeNowLine below); only phones, which hide the ruler, take it from the steps
+    if (s.year != null && !rulerOn()) goYear(s.from != null && direction === "down" ? s.from : s.year);
   }
 
   // scrolling through a step moves the year from `from` to `year`
   function progress({ element, progress: p }) {
+    if (rulerOn()) return;     // desktop: the year is read straight from the ruler instead (see placeNowLine)
     const s = STEPS[element.dataset.step];
     if (s.from == null) return;
     goYear(s.from + (s.year - s.from) * p);
   }
 
-  const OFFSET = matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6, firstStep = document.querySelector('.story-step[data-step="and"]');
+  const OFFSET = matchMedia("(max-width: 860px)").matches ? 0.85 : 0.5, firstStep = document.querySelector('.story-step[data-step="and"]');
   // size the timeline before scrollama measures the steps: scrollama 3.2 drops a step's progress updates if the
   // step's height changes after setup (the timed steps keep a fixed height after this; box nudges use padding)
   fillText();
@@ -217,7 +218,7 @@
     .onStepExit(({ direction }) => {
       if (direction !== "up" || firstStep.getBoundingClientRect().top <= innerHeight * OFFSET) return;
       steps.classed("is-active", false);
-      goYear(FIRST);
+      if (!rulerOn()) goYear(FIRST);
     });
 
   // "Scroll to see what that means" glides to the point where the map locks at the top of the screen; the story starts from there
@@ -248,24 +249,35 @@
     anim = requestAnimationFrame(tick);
   }
 
-  const STORY_WHEEL = 0.33;    // story distance per click, as a share of the browser's usual: 0.33 x 100 px = 33 px = 1.5 years
+  const STORY_WHEEL = 0.33;    // after 2100 only: distance per click as a share of the browser's usual (33 px)
   const STORY_EASE_MS = 45;    // how quickly each click settles: motion stops ~0.2 s after the last click
-  let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0;
+  let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0, snapping = false;
   function storyGlide(now) {
     const dt = Math.min(now - storyFrame, 50);
     storyFrame = now;
     storyPos += (storyTarget - storyPos) * (1 - Math.exp(-dt / STORY_EASE_MS));
     if (Math.abs(storyTarget - storyPos) < 0.5) storyPos = storyTarget;
-    scrollTo({ top: storyPos, behavior: "instant" });
+    scrollTo({ top: Math.round(storyPos), behavior: "instant" });   // whole pixels, so the sticky year line never shifts by a sub-pixel
     storyRaf = storyPos === storyTarget ? null : requestAnimationFrame(storyGlide);
+    if (!storyRaf) snapping = false;
   }
-  // Story wheel: smooth, free scrolling (a notch moves STORY_WHEEL of the browser's usual distance). Once the page has
-  // been still for SNAP_IDLE_MS, it glides to the nearest year so a ruler tick sits exactly on the "now" line.
+  // Story wheel: on the ruler (2000-2100) one notch moves YEARS_PER_NOTCH years (a trackpad: the same per ~100 px of
+  // swipe). After a short pause the page snaps to the nearest whole year (snapToYear below). The year line itself is
+  // fixed by CSS, so only the ruler, boxes, charts and map move. After 2100 a notch moves 100 x STORY_WHEEL px.
+  const YEARS_PER_NOTCH = 0.8;
   function storyWheel(ev, storyTop) {
-    const px = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? innerHeight : 1);   // lines (Firefox) / pages to px
-    if (!storyRaf) storyPos = storyTarget = scrollY;    // start from wherever the page is now
+    // start from where the page is now, also when a snap is still gliding (its target may be ahead of you,
+    // so adding a backwards notch to it could still carry the page forwards)
+    if (!storyRaf || snapping) { storyPos = storyTarget = scrollY; snapping = false; }
+    const notches = ev.deltaMode !== 0 || Math.abs(ev.deltaY) >= 50 ? Math.sign(ev.deltaY) : ev.deltaY / 100;   // mouse | trackpad
+    const origin = docTop(yearRuler) - OFFSET * innerHeight;      // scroll position where 2000 sits on the line
+    const end = origin + (LAST - FIRST) * PX_PER_YEAR;
+    let t = storyTarget;
+    if (notches > 0 ? t >= end - 0.5 : t > end + 0.5)             // after 2100: the last three boxes
+      t = notches > 0 ? t + notches * 100 * STORY_WHEEL : Math.max(end, t + notches * 100 * STORY_WHEEL);
+    else t = Math.min(end, t + notches * YEARS_PER_NOTCH * PX_PER_YEAR);   // on the ruler (stops at 2100 first)
     const max = document.documentElement.scrollHeight - innerHeight;
-    storyTarget = Math.max(storyTop, Math.min(max, storyTarget + px * STORY_WHEEL));
+    storyTarget = Math.max(storyTop, Math.min(max, t));
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: storyTarget, behavior: "instant" });
     if (!storyRaf) { storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide); }
   }
@@ -277,14 +289,22 @@
     const origin = docTop(yearRuler) - OFFSET * innerHeight;     // scroll position where 2000 sits on the line
     const end = origin + (LAST - FIRST) * PX_PER_YEAR, y = scrollY;
     if (y < origin - PX_PER_YEAR / 2 || y > end + PX_PER_YEAR / 2) return;   // outside the ruler: leave it
-    const t = Math.max(origin, Math.min(end, origin + Math.round((y - origin) / PX_PER_YEAR) * PX_PER_YEAR));
+    // snap on in the direction the page was last moving (never back the way it came), so nothing jitters backwards;
+    // within ~1 px of a tick counts as on it
+    const k = (y - origin) / PX_PER_YEAR, kk = lastDir >= 0 ? Math.ceil(k - 0.05) : Math.floor(k + 0.05);
+    const t = Math.max(origin, Math.min(end, origin + kk * PX_PER_YEAR));
     if (Math.abs(t - y) < 1) return;
-    storyPos = y; storyTarget = t;
+    storyPos = y; storyTarget = t; snapping = true;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: t, behavior: "instant" });
     storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide);
   }
   // every scroll (wheel, scrollbar, keys) restarts the wait; the snap's own glide ends on a year, so it stops there
-  addEventListener("scroll", () => { clearTimeout(snapTimer); snapTimer = setTimeout(snapToYear, SNAP_IDLE_MS); }, { passive: true });
+  let lastY = scrollY, lastDir = 1;                // 1 = was scrolling down (later years), -1 = up
+  addEventListener("scroll", () => {
+    if (scrollY !== lastY) { lastDir = Math.sign(scrollY - lastY); lastY = scrollY; }
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(snapToYear, SNAP_IDLE_MS);
+  }, { passive: true });
 
   let introGesture = false;
   addEventListener("wheel", ev => {
@@ -388,6 +408,19 @@
 
   showView("map");
   A.set({ year: FIRST });
-  A.moveRuler(FIRST);   // the line waits on the 2000 mark until the story starts
+  // The current-year line is placed straight from the scroll position (no easing), so once the map locks it stays
+  // fixed at the middle of the screen (the OFFSET line) while the ruler, boxes and charts move past it. Before the
+  // story it rides in on the 2000 mark; after 2100 it leaves on the 2100 mark (A.moveRuler clamps to 2000-2100).
+  // The year (map, readout, charts, dots) is read from the ruler under the line on every scroll, so it always matches
+  // the ruler: it can't get stuck if scrollama misses an update, and it is right straight after a reload.
+  function placeNowLine() {
+    if (!rulerOn()) return;
+    const yf = FIRST + (innerHeight * OFFSET - yearRuler.getBoundingClientRect().top) / PX_PER_YEAR;
+    A.moveRuler(yf);
+    goYear(Math.max(FIRST, Math.min(LAST, yf)));
+  }
+  addEventListener("scroll", placeNowLine, { passive: true });
+  addEventListener("resize", placeNowLine);
+  placeNowLine();
   fillText();
 })();
