@@ -1,53 +1,50 @@
-// View 2: threshold-crossing map. Linked to the timeline (year) and the place view (click to pin).
+// Full-screen threshold-crossing map behind the story. The story steps set the year, scenario, threshold and
+// focus ("world" or "pin"); click a cell to pin it. Zoom with the + / - buttons, Ctrl (or ⌘) + scroll, pinch or
+// double-click; drag to pan (the world loops sideways).
 (function () {
-  const A = APP, { FIRST, LAST, nLat, nLon, nCells } = Object.assign({ nCells: APP.nLat * APP.nLon }, APP);
-  const D = A.D;
-  const NEVER = "#bbbbbb";       // gray = never reaches the threshold by 2100
-    const notYet = () => NEVER;     // not-yet cells use the same gray as never
+  const A = APP, { FIRST, LAST, nLat, nLon } = A, nCells = nLat * nLon;
+  const NEVER = "#bbbbbb";       // gray = not reached yet (or never, by 2100)
 
   // YlOrRd_r over 2001-2100: early = dark red, late = pale yellow
   const ramp = d3.scaleSequential(d3.interpolateYlOrRd).domain([LAST, FIRST + 1]).clamp(true);
   // colour lookup table by year: painting 65k cells per frame must not parse colour strings
   const lut = d3.range(FIRST, LAST + 1).map(y => d3.rgb(ramp(y)));
-
   // ---- layout --------------------------------------------------------------
-  const m = { top: 0, right: 0, bottom: 0, left: 0 };
+  // Map units: the world is mapW x mapH. The zoom transform turns map units into screen pixels,
+  // and the svg viewBox always matches the size of the screen.
+  const COPIES = 3;                                  // worlds drawn side by side so panning can loop on wide screens
   const mapW = 888, mapH = mapW / 2;
-  const W = m.left + mapW + m.right, H = m.top + mapH + m.bottom;
-  const x = d3.scaleLinear().domain([-180, 180]).range([0, mapW]);
-  const y = d3.scaleLinear().domain([90, -90]).range([0, mapH]);
+  const ZOOM_PIN = 5;                                // zoom on a pinned place, as a multiple of the fit-to-screen zoom
+  const wrap = document.getElementById("wrap");
+  const svg = d3.select("#chart");
+  let W = 0, H = 0, K0 = 1;                          // screen size, and the zoom at which the map fills the screen height
 
-  const svg = d3.select("#chart").attr("viewBox", `0 0 ${W} ${H}`);
-  const g = svg.append("g").attr("transform", `translate(${m.left},${m.top})`);
-  svg.append("defs").append("clipPath").attr("id", "clip")
-    .append("rect").attr("width", mapW).attr("height", mapH);
+  const rightPad = () => (innerWidth > 860 ? 480 : 0);   // width covered by the story column and year rail
+  const centerX = () => (W - rightPad()) / 2;
+  const centerY = () => (innerWidth > 860 ? H / 2 : H * 0.3);
 
-  const plot = g.append("g").attr("clip-path", "url(#clip)").attr("class", "zoomable");
+  const clipRect = svg.append("defs").append("clipPath").attr("id", "clip").append("rect");
+  const plot = svg.append("g").attr("clip-path", "url(#clip)").attr("class", "zoomable");
   const zoomG = plot.append("g");
-  // ONE raster holding two copies of the world side by side so panning can loop
   const imgs = zoomG.append("image")
-    .attr("x", 0).attr("y", 0).attr("width", 2 * mapW).attr("height", mapH)
+    .attr("x", 0).attr("y", 0).attr("width", COPIES * mapW).attr("height", mapH)
     .attr("preserveAspectRatio", "none").style("image-rendering", "pixelated");
-  // ---- country borders (vector overlay, two copies so they loop with the raster) ----
+  // ---- country borders (vector overlay, one copy per world so they loop with the raster) ----
   const proj = d3.geoEquirectangular().scale(mapW / (2 * Math.PI)).translate([mapW / 2, mapH / 2]);
   const geo = d3.geoPath(proj);
   const bordersG = zoomG.append("g").attr("class", "borders").attr("pointer-events", "none");
-  [0, mapW].forEach(dx => {
-    const c = bordersG.append("g").attr("transform", `translate(${dx},0)`);
+  d3.range(COPIES).forEach(i => {
+    const c = bordersG.append("g").attr("transform", `translate(${i * mapW},0)`);
     c.append("path").datum(WORLD.coast).attr("d", geo).attr("class", "halo");
     c.append("path").datum(WORLD.borders).attr("d", geo).attr("class", "halo");
     c.append("path").datum(WORLD.coast).attr("d", geo).attr("class", "coast");
     c.append("path").datum(WORLD.borders).attr("d", geo).attr("class", "border");
   });
-  d3.select("#bordersToggle").on("change", function () {
-    bordersG.style("display", this.checked ? null : "none");
-  });
-  const hit = plot.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "none")
-    .attr("pointer-events", "all");
+  const hit = plot.append("rect").attr("fill", "none").attr("pointer-events", "all");
   const pinG = plot.append("g").attr("pointer-events", "none");
 
   const off = document.createElement("canvas");
-  off.width = 2 * nLon; off.height = nLat;
+  off.width = COPIES * nLon; off.height = nLat;
   const octx = off.getContext("2d");
   function paint(grid, year) {
     const img = octx.createImageData(nLon, nLat);
@@ -59,28 +56,12 @@
       const col = v == null || v > year ? nv : lut[v - FIRST];
       img.data[o] = col.r; img.data[o + 1] = col.g; img.data[o + 2] = col.b; img.data[o + 3] = 255;
     }
-    octx.putImageData(img, 0, 0);
-    octx.putImageData(img, nLon, 0);
+    for (let k = 0; k < COPIES; k++) octx.putImageData(img, k * nLon, 0);
     imgs.attr("href", off.toDataURL());
   }
 
-  // ---- controls (state lives in APP; controls only write to it) ------------
-  const scn = d3.select("#scn");
-  scn.selectAll("option").data(D.scenarios).join("option").attr("value", d => d.id).text(d => d.label);
-  const thr = d3.select("#thr").attr("max", D.thresholds.length - 1);
-  scn.on("change", () => A.set({ scn: scn.property("value") }));
-  thr.on("input", () => A.set({ thr: D.thresholds[+thr.property("value")] }));
-
   function update() {
     const { scn: s, thr: t, year } = A.state;
-    scn.property("value", s);
-    thr.property("value", D.thresholds.indexOf(t));
-    d3.select("#thrOut").text(t + "°C");
-    const c = A.cum(s, t);
-    d3.select("#title").text(`When does each place reach ${t}°C of warming with ${A.label(s)} emissions?`);
-    d3.select("#sub").text(year >= LAST
-      ? `${c[0].toFixed(0)}% of the globe's area is already past ${t}°C in the year 2000; ${c[LAST - FIRST].toFixed(0)}% gets there by 2100.`
-      : `In ${year}, ${c[year - FIRST].toFixed(0)}% of the globe's area has passed ${t}°C. Dark blue cells have not crossed yet.`);
     paint(A.grid(s, t), year);
     drawPin();
   }
@@ -112,10 +93,10 @@
   function showTip(ev) {
     const { r, c } = cellAt(ev);
     const v = A.grid(A.state.scn, A.state.thr)[r * nLon + c];
-    // gray cells (never reached) still get a tooltip, just without a "reached" line;
+    // gray cells (not reached yet) still get a tooltip, just without a "reached" line;
     // the crossing year is only revealed once the map's year has reached it
     const txt = v == null || v > A.state.year ? "" : v <= FIRST ? "Already reached in 2000" : `Reached in ${v}`;
-    const box = document.getElementById("wrap").getBoundingClientRect();
+    const box = wrap.getBoundingClientRect();
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
       .html(`<strong>${countryAt(ev) || "Ocean"}</strong><br>${A.fmtLatLon(r, c)}` + (txt ? `<br>${txt}` : ""));
   }
@@ -126,7 +107,7 @@
   function drawPin() {
     const { r, c } = A.state.pin, worldW = mapW * cur.k;
     const px = cur.x + ((c + 0.5) / nLon) * worldW, py = cur.y + ((nLat - 1 - r + 0.5) / nLat) * mapH * cur.k;
-    const dots = pinG.selectAll("g").data([px, px + worldW]).join(enter => {
+    const dots = pinG.selectAll("g").data(d3.range(COPIES).map(i => px + i * worldW)).join(enter => {
       const e = enter.append("g");
       e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#fff").attr("stroke-width", 4);
       e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#111").attr("stroke-width", 2);
@@ -136,20 +117,71 @@
   }
 
   // ---- zoom + pan (loops sideways) -----------------------------------------
-  const zoom = d3.zoom().scaleExtent([1, 12])
+  const zoom = d3.zoom()
+    // d3's default zoom animation arcs out and back in on long moves; interpolate the view directly so it only pans and zooms
+    .interpolate(d3.interpolate)
     .filter(ev => ev.type === "wheel" ? ev.ctrlKey || ev.metaKey : !ev.ctrlKey && !ev.button)
-    .extent([[0, 0], [mapW, mapH]])
-    .translateExtent([[-Infinity, 0], [Infinity, mapH]])
     .on("zoom", ev => {
       const t = ev.transform, worldW = mapW * t.k;
+      // keep the drawn copy of the world within one world-width of the left edge so the copies always cover the screen
       cur = d3.zoomIdentity.translate(t.x - worldW * Math.ceil(t.x / worldW), t.y).scale(t.k);
       zoomG.attr("transform", cur);
       tip.style("opacity", 0);
       drawPin();
     });
   plot.call(zoom);
-  d3.select("#reset").on("click", () => plot.transition().duration(400).call(zoom.transform, d3.zoomIdentity));
-  d3.select("#sdBtn").on("click", () => A.set({ pin: { ...A.SD }, pinName: "San Diego" }));
+  plot.style("touch-action", "pan-y");     // d3.zoom sets "none", which would stop a finger scrolling the story
+
+  // ---- sizing: the map always fills its container ---------------------------
+  function size() {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return false;
+    W = w; H = h; K0 = H / mapH;                          // the map always fills the screen top to bottom; the sides can be cropped
+    svg.attr("viewBox", `0 0 ${W} ${H}`);
+    clipRect.attr("width", W).attr("height", H);
+    hit.attr("width", W).attr("height", H);
+    const pad = Math.max(0, H / K0 - mapH);            // map units of spare screen height, so the map can sit off-center
+    zoom.scaleExtent([K0, K0 * 14]).extent([[0, 0], [W, H]]).translateExtent([[-Infinity, -pad], [Infinity, mapH + pad]]);
+    return true;
+  }
+
+  // transform that puts (lon, lat) at screen point (sx, sy) at zoom k
+  function viewAt(lon, lat, k, sx, sy) {
+    const mx = (lon + 180) / 360 * mapW, my = (90 - lat) / 180 * mapH, worldW = mapW * k, hk = mapH * k;
+    const y0 = sy - my * k;
+    const y = hk <= H ? Math.max(0, Math.min(H - hk, y0)) : Math.min(0, Math.max(H - hk, y0));   // keep the map on screen
+    let x = sx - mx * k;
+    // The world repeats every mapW map units, so the target can be drawn at any of its copies. Pick the copy whose view
+    // centre (in map units) is closest to where the view is now, so the move never sweeps across the planet or ends
+    // up on a copy of the pin that isn't the one on screen.
+    const now = d3.zoomTransform(plot.node());
+    const centreNow = (W / 2 - now.x) / now.k, centreNew = (W / 2 - x) / k;
+    x -= Math.round((centreNow - centreNew) / mapW) * worldW;
+    return d3.zoomIdentity.translate(x, y).scale(k);
+  }
+  // "pin" = zoom into the pinned place. Anything else = the world at full height, panned left or right (it loops)
+  // so the pinned place sits in the part of the screen the story column doesn't cover.
+  function applyFocus(animate) {
+    if (!W) return;
+    const { r, c } = A.state.pin;
+    const t = A.state.focus === "pin"
+      ? viewAt(A.lon[c], A.lat[r], K0 * ZOOM_PIN, centerX(), centerY())
+      : viewAt(A.lon[c], 0, K0, centerX(), centerY());
+    (animate ? plot.transition().duration(1100) : plot).call(zoom.transform, t);
+  }
+
+  const mid = () => [centerX(), centerY()];
+  d3.select("#zin").on("click", () => plot.transition().duration(250).call(zoom.scaleBy, 1.8, mid()));
+  d3.select("#zout").on("click", () => plot.transition().duration(250).call(zoom.scaleBy, 1 / 1.8, mid()));
+  d3.select("#zplace").on("click", () => A.set({ focus: "pin" }));
+  d3.select("#zworld").on("click", () => A.set({ focus: "world" }));
+
+  new ResizeObserver(() => {
+    const oldW = W, oldH = H;
+    if (!size()) return;
+    // re-frame on a real resize, but not for the small height changes of a phone's address bar
+    if (Math.abs(W - oldW) > 2 || Math.abs(H - oldH) > 120) applyFocus(false);
+  }).observe(wrap);
 
   // ---- year rail: full-height, a mark every decade. Display only; the story scroll moves it. ----
   const rail = d3.select("#yr");
@@ -165,8 +197,12 @@
 
   A.on((st, keys) => {
     syncYear(st);
-    if (keys.some(k => k !== "pin" && k !== "pinName")) update(); else drawPin();
+    if (keys.some(k => k !== "pin" && k !== "pinName" && k !== "focus")) update(); else drawPin();
+    // re-frame when the story changes focus, or when a city / "my location" is picked
+    // (clicking a cell leaves pinName null, so the view stays where the person is already looking)
+    if (keys.includes("focus") || (keys.includes("pin") && st.pinName)) applyFocus(true);
     if (lastEv) showTip(lastEv);           // refresh the tooltip under a stationary mouse
   });
   update();
+  if (size()) applyFocus(false);
 })();

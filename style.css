@@ -7,13 +7,9 @@ body { margin: 0; padding: 0 20px 40px; background: var(--bg); color: var(--fg);
        font: 15px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 html { scroll-behavior: smooth; }
 main { max-width: 980px; margin: 0 auto; }
-#scrolly { max-width: 1280px; margin: 0 auto; }
+#scrolly { margin: 0 -20px; position: relative; }
 
 /* controls shared by all three views */
-.controls { background: var(--bg); border-bottom: 1px solid var(--line);
-  display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; padding: 8px 0; }
-.controls label { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
-.controls output { min-width: 3.4em; font-variant-numeric: tabular-nums; font-weight: 600; }
 select, input[type=range] { font: inherit; }
 select { padding: 4px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
 input[type=range] { width: 150px; }
@@ -29,10 +25,9 @@ h3 { font-size: 1rem; font-weight: 600; margin: 6px 0 0; text-align: center; }
 .body { max-width: 780px; }
 .aside { color: var(--muted); font-size: .85rem; margin: 4px 0; }
 .readout { font-size: .95rem; margin: 4px 0; }
-.maphead #sub { margin: 2px 0 6px; text-align: center; }
-.maptools { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; }
 
-#wrap { position: relative; }
+#wrap { position: absolute; inset: 0; }
+#chart { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
 svg { width: 100%; height: auto; display: block; }
 svg text { fill: var(--fg); font-family: inherit; }
 .axis path, .axis line { stroke: var(--line); }
@@ -79,7 +74,7 @@ html { scroll-snap-type: y proximity; }
 .madlib { margin: 0; font-family: var(--serif); font-size: clamp(1.7rem, 4.6vw, 3rem); line-height: 1.55; }
 .madlib input, .madlib select { font: inherit; color: var(--hot); background: transparent; border: 0;
   border-bottom: 2px solid var(--hot); border-radius: 0; padding: 0 4px; margin: 0 4px; text-align: center; }
-.madlib input { width: 3.3em; -moz-appearance: textfield; }
+.madlib input { width: 3.3em; appearance: textfield; }
 .madlib input::-webkit-outer-spin-button, .madlib input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .madlib input::placeholder { color: var(--hot); opacity: .35; }
 .madlib input:placeholder-shown { animation: blink 1.4s ease-in-out infinite; }
@@ -113,10 +108,6 @@ button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 2px solid var(--hot); outline-offset: 3px; }
 input[type=range] { accent-color: var(--hot); }
 
-#scrolly { display: flex; flex-direction: row; gap: 32px; align-items: flex-start; margin-top: 24px; }
-.graphic { position: sticky; top: 0; flex: 1 1 64%; height: 100vh; display: flex; flex-direction: column;
-  background: var(--bg); z-index: 4; }
-.steps { flex: 0 0 32%; padding: 30vh 0 50vh; }
 .story-step { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; }
 .story-step > * { margin: 0; }
 .story-step .txt { font-size: 1.08rem; line-height: 1.6; padding: 18px 20px; border: 1px solid var(--line);
@@ -125,14 +116,7 @@ input[type=range] { accent-color: var(--hot); }
 .story-step .beat { margin-bottom: 8px; }
 .story-step.is-active .txt { opacity: 1; border-color: var(--hot); }
 
-.panel h2 { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; }
-.tabs { display: flex; gap: 4px; margin: 8px 0 4px; }
-.tabs button { border-radius: 999px; font-size: .85rem; padding: 3px 12px; color: var(--muted); }
-.tabs button[aria-selected=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
-.panel { display: none; min-height: 0; flex: 1; flex-direction: column; }
-.panel.on { display: flex; animation: fadein .35s ease; }
-.panel svg { max-height: calc(100vh - 230px); }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -143,22 +127,8 @@ input[type=range] { accent-color: var(--hot); }
   .story-step .txt { transition: none; }
 }
 
-@media (max-width: 860px) {
-  .stripes-key { display: none; }
-  #scrolly { flex-direction: column; gap: 0; }
-  .graphic { width: 100%; height: auto; max-height: 62vh; overflow: hidden; border-bottom: 1px solid var(--line); }
-  .panel svg { max-height: 34vh; }
-  .controls { gap: 4px 12px; font-size: .85rem; }
-  .controls input[type=range] { width: 90px; }
-  .maptools .aside:last-child, .panel .aside { display: none; }
-  .steps { width: 100%; padding: 40vh 0 30vh; }
-  .story-step { min-height: 80vh; }
-  .story-step .txt { opacity: .9; }
-}
 
 /* full-height year rail at the far right, beside the story text; moved only by scrolling */
-.yearrail { position: sticky; top: 0; height: 100vh; flex: 0 0 64px; z-index: 4; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: stretch; padding: 14px 0 28px; }
 .yearrail output { height: 26px; text-align: right; padding-right: 6px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hot); }
 #yr { position: relative; flex: 1; min-height: 0; margin-top: 8px; pointer-events: none; }
 #yr .yr-line { position: absolute; top: 0; bottom: 0; right: 13px; width: 2px; background: var(--line); }
@@ -167,4 +137,24 @@ input[type=range] { accent-color: var(--hot); }
   padding-right: 6px; pointer-events: none; }
 #yr .yr-tick span { flex: 1; text-align: right; padding-right: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 #yr .yr-tick i { width: 16px; height: 2px; background: var(--muted); }
+
+/* ---- full-screen map with the story and year rail laid over it ---- */
+.graphic { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; z-index: 1; background: var(--bg); overflow: hidden; }
+/* the top padding keeps the first step (and the year moving) from starting until the map has locked at the top of the screen */
+.steps { position: relative; z-index: 3; width: 380px; margin: 0 84px 0 auto; padding: 65vh 0 50vh; pointer-events: none; }
+.story-step .txt { pointer-events: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+.yearrail { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; z-index: 2; box-sizing: border-box; display: flex;
+  flex-direction: column; align-items: stretch; padding: 14px 0 28px; pointer-events: none;
+  background: linear-gradient(to left, rgba(15, 23, 36, .8), rgba(15, 23, 36, 0)); }
+.zoombtns { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: flex; gap: 6px; }
+.zoombtns button { background: rgba(15, 23, 36, .85); min-width: 34px; }
+
+/* phone layout: kept at the end so it overrides the desktop overlay rules above */
+@media (max-width: 860px) {
+  .stripes-key { display: none; }
+  .steps { width: auto; margin: 0 12px; padding: 90vh 0 30vh; }
+  .story-step { min-height: 80vh; }
+  .story-step .txt { opacity: .92; }
+  .zoombtns { left: 12px; top: 12px; bottom: auto; }
+}
 @media (max-width: 860px) { .yearrail { display: none; } }

@@ -34,19 +34,22 @@
 
   const STEPS = {
     and: {
-      view: "map", scn: "ssp585", thr: 1.5, from: 2000, year: 2025,
-      text: () => `Every emissions path warms the planet. In 2025, the low, middle and high paths have each pushed about ` +
-        `${b(pct("ssp126", 1.5, 2025) + "%")}, ${b(pct("ssp245", 1.5, 2025) + "%")} and ${b(pct("ssp585", 1.5, 2025) + "%")} of the globe past 1.5°C. ` +
-        `For now, the future we pick barely shows.`,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2000, year: 2025,
+      text: () => {
+        // the three paths are within a few points of each other in 2025, so give one number (their average)
+        const avg = Math.round(d3.mean(["ssp126", "ssp245", "ssp585"], id => A.cum(id, 1.5)[2025 - FIRST]));
+        return `Every emissions path warms the planet. In 2025, all three paths have pushed about ${b(avg + "%")} of the globe past 1.5°C. ` +
+          `For now, the future we pick barely shows.`;
+      },
     },
     surprise: {
-      view: "map", scn: "ssp585", thr: 1.5, from: 2025, year: 2030,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2025, year: 2030,
       text: () => `Some places are already there. The Arctic passed 1.5°C around 2018 to 2020` +
         (age(2020) != null && age(2020) >= 0 ? `, when you were ${b(age(2020))}` : ``) +
         `. By 2030, ${b(pct("ssp585", 1.5, 2030) + "%")} of the globe has crossed it.`,
     },
     but: {
-      view: "map", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
       text: () => {
         const a1 = age(2030), a2 = age(2060);
         return `The globe doesn’t warm evenly, and after the 2030s the paths split apart. Under high emissions, the share past 1.5°C ` +
@@ -55,42 +58,70 @@
       },
     },
     low: {
-      view: "map", scn: "ssp126", thr: 1.5, from: 2060, year: 2100,
+      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2060, year: 2100,
       text: () => `Now follow the low-emissions path on to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
     },
     high: {
-      view: "map", scn: "ssp585", thr: 1.5, year: 2100,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, year: 2100,
       text: () => {
         const lo = pct("ssp126", 1.5, 2100), hi = pct("ssp585", 1.5, 2100);
         return `If emissions keep climbing, it’s ${b(hi + "%")}. That gap of ${hi - lo} points is the part we still get to decide.`;
       },
     },
     place: {
-      view: "map", scn: "ssp585", thr: 1.5, year: 2100,
+      view: "map", focus: "pin", scn: "ssp585", thr: 1.5, year: 2100,
       text: () => {
-        const { r, c } = A.state.pin, name = placeName();
-        const hi = A.placeCross("ssp585", 1.5, r, c), lo = A.placeCross("ssp126", 1.5, r, c);
+        const { r, c } = A.state.pin, name = placeName(), now = new Date().getFullYear();
+        const cross = (sc, t) => A.placeCross(sc, t, r, c);
+        // ", when you were 16" / ", when you’ll be 30" / ", 5 years before you were born"; no birth year: "" (past) or ", N years from now"
+        const ageClause = (y, past) => {
+          const a = age(y);
+          if (a == null) return past ? "" : `, ${y - now} years from now`;
+          if (a >= 0) return past ? `, when you were ${b(a)}` : `, when you’ll be ${b(a)}`;
+          return `, ${b(-a)} year${-a === 1 ? "" : "s"} before you were born`;
+        };
+        // one sentence for the low-emissions path, given the low and high crossing years.
+        // When low comes out earlier than high, say so: that is natural variation in a single run, not a payoff for emitting more.
+        const lowSentence = (l, h) => {
+          if (l == null) return `Under low emissions, it ${b("never gets there")} this century.`;
+          const gap = l - h, when = `${b(l)}${ageClause(l, l <= now)}`;
+          if (gap < 0) return `Under low emissions this one model run shows ${when}, earlier than high. That’s natural variation, not a payoff for emitting more.`;
+          if (gap === 0) return `Under low emissions it’s the same year: ${when}.`;
+          return `Under low emissions, that moves to ${when}.`;
+        };
+        const hi = cross("ssp585", 1.5), lo = cross("ssp126", 1.5);
         let s = `What you live through depends on where you stand and what we choose. `;
-        if (hi == null) s += `${cap(name)} doesn’t reach 1.5°C by 2100, even under high emissions.`;
-        else if (hi <= FIRST) s += `${cap(name)} was already past 1.5°C by 2000.`;
-        else {
-          const now = new Date().getFullYear(), past = hi <= now;
-          const a = age(hi);
-          s += `Under high emissions, ${name} ${past ? "crossed" : "crosses"} 1.5°C in ${b(hi)}`;
-          if (a != null && a >= 0) s += past ? `, when you were ${b(a)}. ` : `, when you’ll be ${b(a)}. `;
-          else if (a != null) s += `, ${b(-a)} year${-a === 1 ? "" : "s"} before you were born. `;
-          else s += past ? ". " : `, ${hi - now} years from now. `;
-          if (lo == null) s += `Under low emissions, it ${b("never gets there")} this century.`;
-          else if (past) s += `That one is already locked in, whichever path we choose.`;
-          else if (lo <= hi + 5) s += `Under low emissions it’s ${b(lo)}, about the same: the paths haven’t pulled apart yet, and natural variation can shift one place by a few years either way.`;
-          else s += `Under low emissions, that moves to ${b(lo)}.`;
+        if (hi == null) return s + `${cap(name)} doesn’t reach 1.5°C by 2100, even under high emissions.`;
+
+        if (hi > now) {
+          // 1.5°C is still ahead: compare the two paths
+          s += `Under high emissions, ${name} crosses 1.5°C in ${b(hi)}${ageClause(hi, false)}. `;
+          s += lowSentence(lo, hi);
+          return s;
         }
+
+        // 1.5°C is already behind us: say when, then climb the ladder in 0.5°C steps (never below 1.5)
+        s += hi <= FIRST
+          ? `${cap(name)} was already past 1.5°C by 2000. `
+          : `${cap(name)} crossed 1.5°C in ${b(hi)}${ageClause(hi, true)}. `;
+        let latest = 1.5, latestYear = hi, next = null, nextHi = null;
+        for (const t of [2, 2.5, 3].filter(t => A.D.thresholds.includes(t))) {
+          const h = cross("ssp585", t);
+          if (h != null && h <= now) { latest = t; latestYear = h; }
+          else { next = t; nextHi = h; break; }
+        }
+        if (latest > 1.5) s += `The latest line it has passed is ${b(latest + "°C")}, in ${b(latestYear)}${ageClause(latestYear, true)}. `;
+        if (next == null) return s + `It has passed every line we track.`;
+        if (nextHi == null) return s + `Even under high emissions, it doesn’t reach ${next}°C this century.`;
+        const nextLo = cross("ssp126", next);
+        s += `The next line is ${b(next + "°C")}. Under high emissions, ${name} crosses it in ${b(nextHi)}${ageClause(nextHi, false)}. `;
+        s += lowSentence(nextLo, nextHi);
         return s;
       },
     },
     explore: {
       view: null,
-      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the map and the year slider on its left to try other thresholds and years.`,
+      text: () => `Click anywhere on the map to pin a new place, or scroll back to the top to pick another city. Drag to pan, and use the + and − buttons (or Ctrl and scroll) to zoom.`,
     },
   };
 
@@ -106,6 +137,7 @@
     const patch = {};
     if (s.scn) patch.scn = s.scn;
     if (s.thr != null) patch.thr = s.thr;
+    if (s.focus) patch.focus = s.focus;
     // start of the range when scrolling down into a step, end of it when scrolling back up
     if (s.year != null) patch.year = s.from != null && direction === "down" ? s.from : s.year;
     if (Object.keys(patch).length) A.set(patch);
@@ -119,14 +151,21 @@
     if (y !== A.state.year) A.set({ year: y });
   }
 
-  scrollama().setup({ step: ".story-step", progress: true, offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
-    .onStepEnter(enter).onStepProgress(progress);
+  const OFFSET = matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6, firstStep = document.querySelector('.story-step[data-step="and"]');
+  scrollama().setup({ step: ".story-step", progress: true, offset: OFFSET })
+    .onStepEnter(enter).onStepProgress(progress)
+    // scrolling back above the first step (even in one jump) puts the map back at the start: year 2000, nothing highlighted
+    .onStepExit(({ direction }) => {
+      if (direction !== "up" || firstStep.getBoundingClientRect().top <= innerHeight * OFFSET) return;
+      steps.classed("is-active", false);
+      A.set({ year: FIRST });
+    });
 
-  // "Scroll to see what that means" glides to the first story card instead of jumping to the top of the map
+  // "Scroll to see what that means" glides to the point where the map locks at the top of the screen; the story starts from there
   document.querySelector(".start").addEventListener("click", e => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // let the browser's instant anchor jump happen
     e.preventDefault();
-    document.querySelector('.story-step[data-step="and"]').scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById("scrolly").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
   const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
