@@ -264,7 +264,7 @@
   // Story wheel: on the ruler (2000-2100) one notch moves YEARS_PER_NOTCH years (a trackpad: the same per ~100 px of
   // swipe). After a short pause the page snaps to the nearest whole year (snapToYear below). The year line itself is
   // fixed by CSS, so only the ruler, boxes, charts and map move. After 2100 a notch moves 100 x STORY_WHEEL px.
-  const YEARS_PER_NOTCH = 0.8;
+  const YEARS_PER_NOTCH = 1;
   function storyWheel(ev, storyTop) {
     // start from where the page is now, also when a snap is still gliding (its target may be ahead of you,
     // so adding a backwards notch to it could still carry the page forwards)

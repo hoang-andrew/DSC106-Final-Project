@@ -166,10 +166,10 @@ input[type=range] { accent-color: var(--hot); }
 .story-step .beat span { pointer-events: auto; }   /* the AND / BUT label is part of the box: no map tooltip under it */
 .yearrail { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; z-index: 2; pointer-events: none;
   background: linear-gradient(to left, rgba(15, 23, 36, .9) 65%, rgba(15, 23, 36, 0)); }   /* dark enough to read the ruler labels */
-/* map buttons: top right, just left of the ruler. The wrapper is sticky and 0 px tall, so it takes no space in the
+/* map buttons: top left. The wrapper is sticky and 0 px tall, so it takes no space in the
    page but stays on screen with the map and above the story boxes (z-index 4 > .steps 3) */
 .zoombtns { position: sticky; top: 0; height: 0; z-index: 4; }
-.zoombtns .row { position: absolute; top: 16px; right: 80px; display: flex; gap: 6px; }
+.zoombtns .row { position: absolute; top: 16px; left: 16px; display: flex; gap: 6px; }
 .zoombtns button { background: rgba(15, 23, 36, .85); min-width: 34px; }
 
 /* the two charts: bottom left, side by side (stacked when the screen is narrower) */
@@ -189,7 +189,7 @@ input[type=range] { accent-color: var(--hot); }
   .steps { width: auto; margin: 0 12px; padding: 90vh 0 30vh; }
   .story-step { min-height: 80vh; }
   .story-step .txt { opacity: .92; }
-  .zoombtns .row { right: 12px; top: 12px; }
+  .zoombtns .row { left: 12px; top: 12px; }
   .charts { display: none; }   /* no room beside the story on a phone */
 }
 @media (max-width: 860px) { .yearrail, #yr, .story-step.timed::after { display: none; } }
