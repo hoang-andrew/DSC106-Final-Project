@@ -3,6 +3,7 @@
 // double-click; drag to pan (the world loops sideways).
 (function () {
   const A = APP, { FIRST, LAST, nLat, nLon } = A, nCells = nLat * nLon;
+  const EXACT = A.D.firstYear < FIRST;   // true once the data export keeps real crossing years before 2000 (see the notebook)
   const NEVER = "#bbbbbb";       // gray = not reached yet (or never, by 2100)
 
   // YlOrRd_r over 2001-2100: early = dark red, late = pale yellow
@@ -53,7 +54,7 @@
       const r = Math.floor(i / nLon), c = i % nLon;
       const o = ((nLat - 1 - r) * nLon + c) * 4;       // grid row 0 = south; image row 0 = north
       const v = grid[i];
-      const col = v == null || v > year ? nv : lut[v - FIRST];
+      const col = v == null || v > year ? nv : lut[Math.max(v, FIRST) - FIRST];   // earlier than 2000 gets the darkest color
       img.data[o] = col.r; img.data[o + 1] = col.g; img.data[o + 2] = col.b; img.data[o + 3] = 255;
     }
     for (let k = 0; k < COPIES; k++) octx.putImageData(img, k * nLon, 0);
@@ -95,7 +96,7 @@
     const v = A.grid(A.state.scn, A.state.thr)[r * nLon + c];
     // gray cells (not reached yet) still get a tooltip, just without a "reached" line;
     // the crossing year is only revealed once the map's year has reached it
-    const txt = v == null || v > A.state.year ? "" : v <= FIRST ? "Already reached in 2000" : `Reached in ${v}`;
+    const txt = v == null || v > A.state.year ? "" : v <= FIRST && !EXACT ? "Already reached in 2000" : `Reached in ${v}`;
     const box = wrap.getBoundingClientRect();
     tip.style("opacity", 1).style("left", (ev.clientX - box.left) + "px").style("top", (ev.clientY - box.top) + "px")
       .html(`<strong>${countryAt(ev) || "Ocean"}</strong><br>${A.fmtLatLon(r, c)}` + (txt ? `<br>${txt}` : ""));

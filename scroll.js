@@ -16,6 +16,7 @@
     ["Manila", 14.6, 120.98], ["Ho Chi Minh City", 10.82, 106.63], ["Jakarta", -6.2, 106.85], ["Sydney", -33.87, 151.21],
   ];
 
+  const EXACT = A.D.firstYear < FIRST;   // true once the data export keeps real crossing years before 2000
   let birth = null;
   const panels = d3.selectAll(".panel");
   const tabs = d3.selectAll(".tabs button");
@@ -101,7 +102,7 @@
         }
 
         // 1.5°C is already behind us: say when, then climb the ladder in 0.5°C steps (never below 1.5)
-        s += hi <= FIRST
+        s += hi <= FIRST && !EXACT
           ? `${cap(name)} was already past 1.5°C by 2000. `
           : `${cap(name)} crossed 1.5°C in ${b(hi)}${ageClause(hi, true)}. `;
         let latest = 1.5, latestYear = hi, next = null, nextHi = null;
@@ -233,7 +234,7 @@
     const now = new Date().getFullYear(), name = placeName();
     const yrs = n => `${n} year${n === 1 ? "" : "s"}`;
     let s;
-    if (hi <= FIRST) {
+    if (hi <= FIRST && !EXACT) {
       // the data starts in 2000, so the true crossing year is unknown
       s = birth > FIRST
         ? `${cap(name)} had already crossed 1.5°C of warming before you were born.`
