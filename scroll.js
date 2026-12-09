@@ -48,18 +48,16 @@
 
   const STEPS = {
     and: {
-      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2000, year: 2025,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2000, year: 2015,
       text: () => {
-        // the three paths are within a few points of each other in 2025, so give one number (their average)
-        const avg = Math.round(d3.mean(["ssp126", "ssp245", "ssp585"], id => A.cum(id, 1.5)[2025 - FIRST]));
-        return `Every emissions path warms the planet. In 2025, all three paths have pushed about ${b(avg + "%")} of the globe past 1.5°C. ` +
+        const avg = Math.round(d3.mean(IDS, id => A.cum(id, 1.5)[2015 - FIRST]));
+        return `Every emissions path warms the planet. By 2015, all three paths have pushed about ${b(avg + "%")} of the globe past 1.5°C. ` +
           `For now, the future we pick barely shows.`;
       },
     },
     surprise: {
-      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2025, year: 2030,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2015, year: 2030,
       text: () => {
-        // age at the latest of the Arctic years (the "2020" in "2018 to 2020")
         const arcticEnd = ARCTIC15 && +ARCTIC15.split(" ").pop(), a = arcticEnd ? age(arcticEnd) : null;
         return `Some places are already there. ` +
           (ARCTIC15 ? `The Arctic passed 1.5°C around ${ARCTIC15}` + (a != null && a >= 0 ? `, when you were ${b(a)}` : ``) + `. ` : ``) +
@@ -76,24 +74,25 @@
           (a1 != null && a1 >= 0 ? ` That’s while you go from ${a1} to ${a2}.` : "");
       },
     },
-    low: {
-      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2060, year: 2080,
-      text: () => `Now follow the low-emissions path. If the world cuts emissions fast, the spread slows right away: by 2080, ` +
-        `${b(pct("ssp126", 1.5, 2080) + "%")} of the globe is past 1.5°C, up from ${b(pct("ssp126", 1.5, 2060) + "%")} in 2060.`,
+    climb: {
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2060, year: 2100,
+      text: () => `Keep going on that path and by 2100 it’s ${b(pct("ssp585", 1.5, 2100) + "%")} of the globe. ` +
+        `Almost nowhere is left below 1.5°C.`,
     },
-    plateau: {
-      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2080, year: 2100,
+    low: {
+      view: "map", focus: "world", scn: "ssp126", thr: 1.5, year: 2100,
       text: () => {
         const p60 = pct("ssp126", 1.5, 2060), p100 = pct("ssp126", 1.5, 2100);
-        return `By 2100 it is ${b(p100 + "%")}. From 2060 on, the low-emissions map barely changes: ${b((p100 - p60) + " points")} in 40 years. ` +
-          `Cutting emissions doesn’t undo the warming already here, but it nearly stops the spread.`;
+        return `Same year, 2100, but now the world cuts emissions fast. Only ${b(p100 + "%")} of the globe is past 1.5°C, ` +
+          `and ${p60}% was already there by 2060. Cutting emissions doesn’t undo the warming already here, but it nearly stops the spread.`;
       },
     },
     high: {
       view: "map", focus: "world", scn: "ssp585", thr: 1.5, year: 2100,
       text: () => {
         const lo = pct("ssp126", 1.5, 2100), hi = pct("ssp585", 1.5, 2100);
-        return `If emissions keep climbing, it’s ${b(hi + "%")}. That gap of ${hi - lo} points is the part we still get to decide.`;
+        return `Flip back to high emissions and it’s ${b(hi + "%")}. Same year, same planet, a gap of ${b(hi - lo + " points")}. ` +
+          `That gap is the part we still get to decide.`;
       },
     },
     place: {
@@ -178,8 +177,7 @@
 
   // ---- timeline: the year ruler scrolls with the story at PX_PER_YEAR px per year ----------------------
   // A step with a year range (`from` to `year`) is exactly as tall as that range, so its box sits at its start
-  // year on the ruler and scrolling through it moves the year evenly. A box taller than its range (SURPRISE is
-  // only 5 years) nudges the next box down so they never overlap; the brackets still mark the true ranges.
+  // year on the ruler and scrolling through it moves the year evenly. A box taller than its range nudges the next box down so they never overlap; the brackets still mark the true ranges.
   const PX_PER_YEAR = 22;
   const yearRuler = document.getElementById("yr");
   const rulerOn = () => yearRuler.offsetHeight > 0;   // the ruler is hidden on phones
