@@ -124,8 +124,7 @@
     const px = cur.x + ((c + 0.5) / nLon) * worldW, py = cur.y + ((nLat - 1 - r + 0.5) / nLat) * mapH * cur.k;
     const dots = pinG.selectAll("g").data(d3.range(COPIES).map(i => px + i * worldW)).join(enter => {
       const e = enter.append("g");
-      e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#fff").attr("stroke-width", 4);
-      e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#111").attr("stroke-width", 2);
+      e.append("circle").attr("r", 9).attr("fill", "none").attr("stroke", "#fff").attr("stroke-width", 2);
       return e;
     });
     dots.attr("transform", d => `translate(${d},${py})`);
