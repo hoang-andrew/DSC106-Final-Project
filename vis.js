@@ -20,8 +20,7 @@
   const svg = d3.select("#chart");
   let W = 0, H = 0, K0 = 1;                          // screen size, and the zoom at which the map fills the screen height
 
-  const rightPad = () => (innerWidth > 860 ? 404 : 0);   // width covered by the story column and year rail (380 * UI scale .8 + 84 + 16; see --s in style.css)
-  const centerX = () => (W - rightPad()) / 2;
+  const centerX = () => W / 2;
   const centerY = () => (innerWidth > 860 ? H / 2 : H * 0.3);
 
   const clipRect = svg.append("defs").append("clipPath").attr("id", "clip").append("rect");
@@ -225,7 +224,7 @@
     .call(d3.axisBottom(kx).tickValues([2000, 2025, 2050, 2075, 2100]).tickFormat(d3.format("d")).tickSize(3))
     .call(ax => ax.select(".domain").remove());
   const keyNow = keySvg.append("line").attr("class", "key-now").attr("y1", -3).attr("y2", 13);
-  key.append("p").attr("class", "key-gray").html(`<i style="background:${NEVER}"></i>Not reached yet, or never by 2100`);
+  key.append("p").attr("class", "key-gray").html(`<i style="background:${NEVER}"></i>Not reached yet`);
   const drawKey = ({ scn, thr, year }) => {
     keyTitle.text(`Year each place passed ${thr}°C, ${A.SHORT[scn].toLowerCase()} emissions`);
     keyLater.attr("x", kx(year)).attr("width", KW - kx(year));

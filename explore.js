@@ -51,7 +51,7 @@
     .call(d3.axisBottom(kx).tickValues([2000, 2050, 2100]).tickFormat(d3.format("d")).tickSize(3))
     .call(ax => ax.select(".domain").remove());
   const kNow = ksvg.append("line").attr("class", "key-now").attr("y1", -3).attr("y2", 13);
-  key.append("p").attr("class", "ex-legend-gray").html(`<i style="background:${NEVER}"></i>Not yet, or never`);
+  key.append("p").attr("class", "ex-legend-gray").html(`<i style="background:${NEVER}"></i>Not reached yet`);
 
   const cellAt = ev => {
     const b = canvas.getBoundingClientRect();
