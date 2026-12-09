@@ -88,6 +88,8 @@
     <div class="story-step" data-step="and"><p class="beat"><span>AND</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="surprise"><p class="beat"><span>SURPRISE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="but"><p class="beat"><span>BUT</span></p><p class="txt"></p></div>
+    <div class="story-step" data-step="two"><p class="txt"></p></div>
+    <div class="story-step" data-step="three"><p class="txt"></p></div>
     <div class="story-step" data-step="climb"><p class="txt"></p></div>
     <div class="story-step" data-step="low"><p class="beat"><span>WHAT IF</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="high"><p class="beat"><span>THEREFORE</span></p><p class="txt"></p></div>
@@ -101,11 +103,20 @@
 <main>
   <section class="takeaway">
     <h2>The takeaway</h2>
-    <!-- the figures in these two paragraphs are computed from the data in scroll.js (fillTakeaway) -->
-    <p><strong>The first degree is mostly decided. What is still open is everything after it.</strong>
-      <span id="takeawayText"></span></p>
-    <p class="why">Why a visualization shows this: the three lines overlap and then fan out, the map looks the same in every scenario until <span id="takeawaySplit"></span>, and the dot plot gives “never” its own column past 2100, so a missing date is something you can see.
-      A table of numbers would hide that overlap-then-split shape.</p>
+    <!-- the figures in #takeawayText and #takeawayChoice are computed from the data in scroll.js (fillTakeaway) -->
+    <p class="lead">1.5°C is not a future date for the planet. Places cross it one at a time, some already have,
+      and the emissions path we pick decides how many more follow.</p>
+    <p id="takeawayText"></p>
+    <h3>Why this visualization shows it</h3>
+    <ul class="why">
+      <li><strong>One place at a time.</strong> The map colors each 1° cell by the year it crosses the line, not by its temperature,
+        and the year moves with your scroll. You watch gray turn red patch by patch, the Arctic first and the tropics later,
+        which a single global average cannot show.</li>
+      <li><strong>Some already have.</strong> The story starts in 2000, not in the future, and the opening turns your birth year and city
+        into an age: how old you were, or will be, when your place crosses. “Already” becomes part of your own life rather than a forecast.</li>
+      <li><strong>The path decides how many follow.</strong> <span id="takeawayChoice"></span></li>
+      <li><strong>You can check it.</strong> “Try it yourself” lets you test the claim on any place, line and year instead of taking our word for it.</li>
+    </ul>
   </section>
 
   <section id="explore" class="explore">

@@ -1,7 +1,7 @@
 // Chart 1 (bottom-left panel): how much of the globe has crossed the threshold, by year, for each emissions path.
 // Display only: the story scroll moves the cursor, together with the map and the year ruler.
 // The chart is drawn only up to the current year, so it develops as the story scrolls (nothing from later years is shown).
-// Click a path in the legend under the chart to show that path on the map.
+// The key above the chart highlights the path shown on the map (display only).
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
   const W = 410, H = 170, m = { top: 8, right: 14, bottom: 22, left: 36 };
@@ -28,10 +28,6 @@
     .attr("fill", "none").attr("stroke", d => A.COLOR[d]).attr("stroke-linejoin", "round");
 
   // cursor: sits on the year under the ruler's line (whole years only), dots ride on the lines
-  d3.select("#tlReadout").on("click", ev => {
-    const btn = ev.target.closest(".pick");
-    if (btn) A.set({ scn: btn.dataset.id });
-  });
 
   const cg = g.append("g").attr("pointer-events", "none");
   const cLine = cg.append("line").attr("y1", 0).attr("y2", ih).attr("class", "cursor");
@@ -60,7 +56,7 @@
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
     d3.select("#tlTitle").text(`How much of the globe has passed ${thr}°C, by emissions path`);
     d3.select("#tlReadout").html(`<strong>${year}</strong>: ` + ids.map(id =>
-      `<button type="button" class="pick${id === scn ? " on" : ""}" data-id="${id}"><span style="color:${A.COLOR[id]}">●</span> ${A.SHORT[id]} <strong>${series[id][year - FIRST].toFixed(0)}%</strong></button>`
+      `<span class="pick${id === scn ? " on" : ""}"><span style="color:${A.COLOR[id]}">●</span> ${A.SHORT[id]} <strong>${series[id][year - FIRST].toFixed(0)}%</strong></span>`
     ).join(" "));
   }
 

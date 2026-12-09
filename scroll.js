@@ -45,6 +45,19 @@
   // year the paths visibly split at 1.5°C, and the Arctic's (north of 66°N) median 1.5°C crossing year on each path
   const SPLIT15 = A.splitYear(1.5);
   const ARCTIC15 = span(IDS.map(id => A.bandMedian(id, 1.5, la => la > 66)));
+  // true when most of the area still below 1.5°C in 2100 (high emissions) is the Southern Ocean (south of 50°S)
+  // or the North Atlantic (40-65°N, 60-10°W), so the "climb" step can name them
+  const HOLDOUTS = (() => {
+    const g = A.grid("ssp585", 1.5);
+    let all = 0, sea = 0;
+    for (let i = 0; i < g.length; i++) {
+      if (g[i] != null) continue;
+      const la = A.lat[Math.floor(i / A.nLon)], lo = A.lon[i % A.nLon];
+      all += A.wts[i];
+      if (la < -50 || (la > 40 && la < 65 && lo > -60 && lo < -10)) sea += A.wts[i];
+    }
+    return all > 0 && sea / all >= 0.8;
+  })();
 
   const STEPS = {
     and: {
@@ -74,10 +87,27 @@
           (a1 != null && a1 >= 0 ? ` That’s while you go from ${a1} to ${a2}.` : "");
       },
     },
+    // 2060-2100 on high emissions: 1.5°C barely moves after 2060, so these steps climb to the next lines (the map switches with them)
+    two: {
+      view: "map", focus: "world", scn: "ssp585", thr: 2, from: 2060, year: 2075,
+      text: () => `1.5°C was only the first line. On the same path, the share of the globe past ${b("2°C")} ` +
+        `jumps from ${b(pct("ssp585", 2, 2060) + "%")} in 2060 to ${b(pct("ssp585", 2, 2075) + "%")} in 2075.`,
+    },
+    three: {
+      view: "map", focus: "world", scn: "ssp585", thr: 3, from: 2075, year: 2090,
+      text: () => {
+        const a = age(2090);
+        return `Then ${b("3°C")}, twice the headline number. It covers ${b(pct("ssp585", 3, 2075) + "%")} of the globe in 2075 ` +
+          `and ${b(pct("ssp585", 3, 2090) + "%")} by 2090.` + (a != null && a >= 0 && a <= 105 ? ` You’d be ${b(a)}.` : "");
+      },
+    },
     climb: {
-      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2060, year: 2100,
-      text: () => `Keep going on that path and by 2100 it’s ${b(pct("ssp585", 1.5, 2100) + "%")} of the globe. ` +
-        `Almost nowhere is left below 1.5°C.`,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2090, year: 2100,
+      // the share for 2100 is given once, in the "high" step below
+      text: () => (pct("ssp585", 1.5, 2100) >= 95
+          ? `Back at 1.5°C, almost nowhere is left below the line by 2100.`
+          : `Back at 1.5°C, most of the globe is past the line by 2100.`) +
+        (HOLDOUTS ? ` The last holdouts are patches of cold ocean: the Southern Ocean and the North Atlantic.` : ``),
     },
     low: {
       view: "map", focus: "world", scn: "ssp126", thr: 1.5, year: 2100,
@@ -218,7 +248,9 @@
     if (!yearRaf) { lastFrame = performance.now(); yearRaf = requestAnimationFrame(glideYear); }
   }
   function glideYear(now) {
-    const dt = Math.min(now - lastFrame, 100);
+    // a frame's timestamp can be a little earlier than the performance.now() taken when the motion started: never let
+    // the elapsed time go negative, or the ease formula runs backwards for a frame
+    const dt = Math.max(0, Math.min(now - lastFrame, 100));
     lastFrame = now;
     shownYear += (targetYear - shownYear) * (1 - Math.exp(-dt / YEAR_EASE_MS));
     if (Math.abs(targetYear - shownYear) < 0.02) shownYear = targetYear;
@@ -264,26 +296,33 @@
     });
 
   // "Scroll to see what that means" glides to the point where the map locks at the top of the screen; the story starts from there
-  document.querySelector(".start").addEventListener("click", e => {
+  // the two "↓" links on the intro pages glide at the same speed as the mouse wheel (glideTo below)
+  [[".next", "about"], [".start", "scrolly"]].forEach(([sel, id]) => document.querySelector(sel).addEventListener("click", e => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // let the browser's instant anchor jump happen
     e.preventDefault();
-    document.getElementById("scrolly").scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+    glideTo(Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY));
+  }));
 
   // ---- mouse wheel ----------------------------------------------------------------------------------
   // Intro: one wheel click = one page. Stops: the title page, the birth-year/city page, and the point where the
-  // map locks (the start of the story). Story and below: each click moves a shorter distance and settles fast.
-  // Touch screens, the scrollbar and the keyboard are unaffected.
+  // map locks (the start of the story). Story on the ruler (2000-2100): one click = one year; after 2100 a short
+  // fixed distance. At the last box: one click lifts it a third of the screen, the next glides to the takeaway.
+  // Every glide moves at the same speed (GLIDE_MS per screen height). Touch screens, the scrollbar and the keyboard
+  // are unaffected.
   const docTop = el => el.getBoundingClientRect().top + scrollY;
   const introStops = () => [...document.querySelectorAll(".intro-page"), document.getElementById("scrolly")].map(el => Math.round(docTop(el)));
   let anim = null, quietUntil = 0, lastWheel = 0;
-  function glideTo(y, ms = 380) {
+  // Glide speed: moving one screen height takes GLIDE_MS, so a long glide takes longer and a short one less
+  // (never under GLIDE_MIN_MS, so a short hop still reads as a glide). Used by the wheel and the two "↓" links.
+  const GLIDE_MS = 800, GLIDE_MIN_MS = 350;
+  function glideTo(y, ms = Math.max(GLIDE_MIN_MS, GLIDE_MS * Math.abs(y - scrollY) / innerHeight)) {
     if (anim) cancelAnimationFrame(anim);
     anim = null;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: y, behavior: "instant" });
-    const y0 = scrollY, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 3);
+    // ease in and out: starts and ends gently, so the glide reads as slow and smooth
+    const y0 = scrollY, t0 = performance.now(), ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const tick = now => {
-      const p = Math.min(1, (now - t0) / ms);
+      const p = Math.max(0, Math.min(1, (now - t0) / ms));   // >= 0: see storyGlide
       scrollTo({ top: y0 + (y - y0) * ease(p), behavior: "instant" });
       anim = p < 1 ? requestAnimationFrame(tick) : null;
       if (!anim) quietUntil = performance.now() + 150;   // swallow the tail of a swipe that outlasts the glide
@@ -295,7 +334,9 @@
   const STORY_EASE_MS = 45;    // how quickly each click settles: motion stops ~0.2 s after the last click
   let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0;
   function storyGlide(now) {
-    const dt = Math.min(now - storyFrame, 50);
+    // The wheel handler stamps storyFrame with performance.now(), but this frame's timestamp can be a few ms earlier.
+    // A negative dt would make the ease below move the page backwards for a frame (the year flipped back and forth).
+    const dt = Math.max(0, Math.min(now - storyFrame, 50));
     storyFrame = now;
     storyPos += (storyTarget - storyPos) * (1 - Math.exp(-dt / STORY_EASE_MS));
     if (Math.abs(storyTarget - storyPos) < 0.5) storyPos = storyTarget;
@@ -322,7 +363,7 @@
     if (!storyRaf) { storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide); }
   }
 
-  const lastStep = document.querySelector('.story-step[data-step="explore"]'), outro = document.querySelector("main");
+  const lastStep = document.querySelector('.story-step[data-step="explore"]'), outro = document.querySelector("main"), scrolly = document.getElementById("scrolly");
   let introGesture = false;
   addEventListener("wheel", ev => {
     if (ev.ctrlKey || ev.metaKey || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
@@ -330,14 +371,22 @@
     lastWheel = now;
     if (gap >= 200) introGesture = false;              // a pause ends a gesture
     const s = introStops(), storyTop = s[s.length - 1], y = scrollY, down = ev.deltaY > 0;
-    const outroTop = Math.round(docTop(outro)), lastAt = Math.round(docTop(lastStep) - OFFSET * innerHeight);
+    // + 4: the last box's top sits just past the year line, so it is the highlighted box from either direction
+    const outroTop = Math.round(docTop(outro)), lastAt = Math.round(docTop(lastStep) - OFFSET * innerHeight) + 4;
     if (down ? y >= outroTop - 2 : y > outroTop + 2) return;   // takeaway and below: normal scrolling
     ev.preventDefault();
     if (down ? y >= lastAt - 2 : y > lastAt + 2) {
-      // between the last story box and the takeaway: one wheel move glides all the way, like the intro pages
+      // between the last story box and the takeaway, like the intro pages: one wheel move per stop.
+      // First the last box lifts (about a third of the screen) to the point where the map lets go of the top of the
+      // screen (the end of #scrolly reaches the bottom; style.css sizes .steps so that is a third). From there the
+      // next move glides on to the takeaway, with the box, map and charts moving up together.
       if (anim || storyRaf || now < quietUntil || (introGesture && gap < 200)) return;
       introGesture = true;
-      return glideTo(down ? outroTop : lastAt, 600);
+      const release = Math.round(docTop(scrolly) + scrolly.offsetHeight - innerHeight);
+      const stops = [lastAt, Math.max(lastAt + 60, release), outroTop];
+      const target = down ? stops.find(v => v > y + 2) : [...stops].reverse().find(v => v < y - 2);
+      if (target != null) glideTo(target);
+      return;
     }
     if (down ? y >= storyTop - 2 : y > storyTop + 2) {
       // story and below. The rest of a spin that just snapped onto the story start doesn't carry on into it.
@@ -431,25 +480,33 @@
     reveal.html(s).classed("show", true);
   }
 
-  // ---- takeaway (below the story): every figure computed from the data, using San Diego (the default pin) ----
+  // ---- takeaway (below the story): every figure computed from the data; the example place is San Diego (the default pin) ----
   function fillTakeaway() {
-    const p = (s, t) => Math.round(pct(s, t, LAST));
-    const sd = (s, t) => A.placeCross(s, t, A.SD.r, A.SD.c);
-    let s = SPLIT15 == null
-      ? `Through ${LAST} the low, middle and high paths stay within a few points of each other at 1.5°C. `
-      : `Until the ${era(SPLIT15 - 1)} the low, middle and high paths are nearly indistinguishable. After that they fan out: `;
-    s += `by ${LAST}, 1.5°C reaches ${p("ssp585", 1.5)}% of the globe under high emissions but only ${p("ssp126", 1.5)}% under low.`;
+    const p = (s, t, y = LAST) => pct(s, t, y);
+    const now = Math.max(FIRST, Math.min(LAST, new Date().getFullYear()));
+    let s = `Today about ${span(IDS.map(id => pct(id, 1.5, now)))}% of the globe is already past 1.5°C on every path` +
+      (ARCTIC15 ? `, the Arctic since around ${ARCTIC15}` : ``) + `. `;
+    s += SPLIT15 == null
+      ? `Through ${LAST} the low, middle and high paths stay within a few points of each other. `
+      : `Until the ${era(SPLIT15 - 1)} the low, middle and high paths are nearly indistinguishable; after that they fan out. `;
+    s += `By ${LAST}, 1.5°C covers ${p("ssp585", 1.5)}% of the globe under high emissions and ${p("ssp126", 1.5)}% under low`;
+    const higher = [2, 3].filter(t => A.D.thresholds.includes(t)).map(t => `${p("ssp585", t)}% versus ${p("ssp126", t)}% past ${t}°C`);
+    s += higher.length ? `, and the gap grows at the higher lines: ${higher.join(", ")}. ` : `. `;
 
-    const h15 = sd("ssp585", 1.5), l15 = sd("ssp126", 1.5);
-    if (h15 != null && l15 != null) {
-      const gap = l15 - h15;
-      s += gap <= 0 ? ` San Diego crosses 1.5°C in ${h15} no matter which path we take.`
-        : ` San Diego crosses 1.5°C in ${h15} under high emissions and ${l15} under low, so cutting emissions buys it ${gap} year${gap === 1 ? "" : "s"}.`;
-    } else if (h15 != null) {
-      s += ` San Diego crosses 1.5°C in ${h15} under high emissions and never under low.`;
-    }
+    // San Diego: passes 1.5°C on both paths, but how far past it goes depends on the path
+    const sd = (sc, t) => A.placeCross(sc, t, A.SD.r, A.SD.c);
+    const top = sc => d3.max(A.D.thresholds.filter(t => sd(sc, t) != null));
+    const h15 = sd("ssp585", 1.5), l15 = sd("ssp126", 1.5), hiTop = top("ssp585"), loTop = top("ssp126");
+    if (h15 != null && l15 != null && hiTop != null && loTop != null && hiTop > loTop)
+      s += `San Diego shows both halves: it passes 1.5°C on either path (${h15} under high emissions, ${l15} under low), ` +
+        `but by ${LAST} it is past ${hiTop}°C under high emissions and only ${loTop}°C under low.`;
     d3.select("#takeawayText").text(s);
-    d3.select("#takeawaySplit").text(SPLIT15 == null ? `${LAST}` : `about ${SPLIT15}`);
+
+    const gap = p("ssp585", 1.5) - p("ssp126", 1.5);
+    d3.select("#takeawayChoice").text(`The “What if” and “Therefore” steps hold the year at ${LAST} and change only the emissions path, ` +
+      `so the only thing that moves on screen is the choice: ${gap} points of the globe go gray, then red again. ` +
+      (SPLIT15 == null ? `The timeline’s three lines stay together, so here the choice barely shows.`
+        : `The timeline shows when that choice starts to matter: its three lines overlap until about ${SPLIT15}, then fan out.`));
   }
   fillTakeaway();
 

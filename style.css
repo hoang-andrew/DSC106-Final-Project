@@ -53,7 +53,12 @@ svg text.note-txt { fill: var(--muted); font-size: 12px; font-style: italic; }
 
 .takeaway { margin-top: 0; padding: 18px 22px; background: var(--accent); border-left: 4px solid var(--hot); border-radius: 0; }
 .takeaway h2 { margin-top: 0; font-family: var(--serif); font-size: 1.5rem; font-weight: 600; }
-.takeaway .why { color: var(--muted); font-size: .9rem; margin-bottom: 0; }
+.takeaway .lead { font-family: var(--serif); font-size: 1.3rem; line-height: 1.4; font-weight: 600; margin: 0 0 12px; }
+.takeaway h3 { text-align: left; margin: 18px 0 6px; font-size: 1rem; }
+.takeaway .why { color: var(--muted); font-size: .9rem; margin: 0; padding-left: 18px; }
+.takeaway .why li { margin-bottom: 6px; }
+.takeaway .why li:last-child { margin-bottom: 0; }
+.takeaway .why strong { color: var(--fg); }
 #note { color: var(--muted); font-size: .85rem; margin-top: 32px; }
 #note summary { cursor: pointer; color: var(--fg); }
 #note li { margin-bottom: 4px; }
@@ -165,16 +170,23 @@ input[type=range] { accent-color: var(--hot); }
    and the 434 in .charts max-width (that number + 30).
    --cs is the scale of the two corner charts, kept larger so their small axis labels stay readable (~11 px). */
 :root { --s: .8; --cs: .95; }
-.graphic { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; z-index: 1; background: var(--bg); overflow: hidden; }
-/* the top padding keeps the first step (and the year moving) from starting until the map has locked at the top of the screen */
-.steps { position: relative; z-index: 3; width: calc(380px * var(--s)); margin: 0 84px 0 auto; padding: 50vh 0 50vh; pointer-events: none; }
+/* The map, its buttons and the story all start at the top of #scrolly and overlap (negative top margins).
+   The map and buttons are full-screen tall and sticky, so they stay put through the story and then let go when the
+   end of #scrolly reaches the bottom of the screen: from there they scroll up with the takeaway instead of being covered. */
+.graphic { position: sticky; top: 0; height: 100vh; margin-top: -100vh; z-index: 1; background: var(--bg); overflow: hidden; }
+/* the top padding keeps the first step (and the year moving) from starting until the map has locked at the top of the screen.
+   The bottom padding sets where the map lets go: the last step (70vh tall) starts on the year line (50vh), so the map
+   lets go 20vh + this padding later = a third of a screen, exactly where the wheel's "lift" stop puts the last box (scroll.js).
+   From there the last box, map and charts scroll up together. */
+.steps { position: relative; z-index: 3; width: calc(380px * var(--s)); margin: -100vh 84px 0 auto; padding: 50vh 0 calc(100vh / 3 - 20vh); pointer-events: none; }
 .story-step .txt { pointer-events: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
 .story-step .beat span { pointer-events: auto; }   /* the AND / BUT label is part of the box: no map tooltip under it */
 .yearrail { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; z-index: 2; pointer-events: none;
   background: linear-gradient(to left, rgba(15, 23, 36, .9) 65%, rgba(15, 23, 36, 0)); }   /* dark enough to read the ruler labels */
-/* map buttons: top left. The wrapper is sticky and 0 px tall, so it takes no space in the
-   page but stays on screen with the map and above the story boxes (z-index 4 > .steps 3) */
-.zoombtns { position: sticky; top: 0; height: 0; z-index: 4; }
+/* map buttons: top left. The wrapper is a full-screen sticky layer that clicks pass through, so it stays on screen
+   with the map, above the story boxes (z-index 4 > .steps 3), and scrolls away together with the map */
+.zoombtns { position: sticky; top: 0; height: 100vh; z-index: 4; pointer-events: none; }
+.zoombtns .row { pointer-events: auto; }
 .zoombtns .row { position: absolute; top: calc(16px * var(--s)); left: calc(16px * var(--s)); display: flex; gap: calc(6px * var(--s)); }
 .zoombtns button { background: rgba(15, 23, 36, .85); min-width: calc(34px * var(--s)); font-size: calc(1em * var(--s)); padding: calc(4px * var(--s)) calc(12px * var(--s)); }
 
@@ -192,10 +204,8 @@ input[type=range] { accent-color: var(--hot); }
 .chart .readout { font-size: calc(.75rem * var(--cs)); color: var(--muted); line-height: 1.35; margin: 2px 0 4px; }
 .charts.hidden { display: none; }
 .chart .readout strong { color: var(--fg); }
-.chart .pick { all: unset; cursor: pointer; border-radius: 4px; padding: 0 3px; margin-right: 8px; opacity: .75; }
-.chart .pick:hover, .chart .pick.on { opacity: 1; }
-.chart .pick.on { background: rgba(255, 255, 255, .08); }
-.chart .pick:focus-visible { outline: 2px solid var(--hot); }
+.chart .pick { border-radius: 4px; padding: 0 3px; margin-right: 8px; opacity: .75; }
+.chart .pick.on { opacity: 1; background: rgba(255, 255, 255, .08); }
 .chart svg text.end { font-size: 12px; }
 .chart .pt { transition: opacity .2s; }
 
@@ -258,13 +268,17 @@ input[type=range] { accent-color: var(--hot); }
 .ex-key strong { color: var(--fg); }
 .ex-key .ex-item { margin-right: 14px; white-space: nowrap; }
 .ex-key .ex-item:last-child { margin-right: 0; }
+/* the paths in the timeline key, styled like the top timeline's (.chart .pick); the chosen one is highlighted */
+.ex-key .pick { border-radius: 4px; padding: 0 3px; margin-right: 8px; opacity: .75; white-space: nowrap; }
+.ex-key .pick.on { opacity: 1; background: rgba(255, 255, 255, .08); }
+.ex-card .pt { transition: opacity .2s; }
 .ex-card .rowbg.sel { fill: rgba(255, 255, 255, .07); }
 
 /* phone layout: kept at the end so it overrides the desktop overlay rules above */
 @media (max-width: 860px) {
   :root { --s: 1; --cs: 1; }
   .stripes-key { display: none; }
-  .steps { width: auto; margin: 0 12px; padding: 90vh 0 30vh; }
+  .steps { width: auto; margin: -100vh 12px 0; padding: 90vh 0 30vh; }
   .story-step { min-height: 80vh; }
   .story-step .txt { opacity: .92; }
   .zoombtns .row { left: 12px; top: 12px; }

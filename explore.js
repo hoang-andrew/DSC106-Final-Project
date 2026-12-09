@@ -102,7 +102,7 @@
     .call(d3.axisBottom(tx).ticks(5).tickFormat(d3.format("d")));
   const tline = d3.line().x((v, i) => tx(FIRST + i)).y(v => ty(v));
   const tpaths = tg.selectAll("path.ln").data(ids).join("path").attr("class", "ln").attr("fill", "none")
-    .attr("stroke", d => A.COLOR[d]).style("cursor", "pointer").on("click", (ev, d) => set({ scn: d }));
+    .attr("stroke", d => A.COLOR[d]);
   const tcur = tg.append("line").attr("class", "cursor").attr("y1", 0).attr("y2", ty.range()[0]);
   const tdots = tg.selectAll("circle").data(ids).join("circle").attr("r", 3.5)
     .attr("fill", d => A.COLOR[d]).attr("stroke", "var(--bg)").attr("pointer-events", "none");
@@ -154,8 +154,9 @@
     tcur.attr("x1", tx(year)).attr("x2", tx(year));
     tdots.attr("cx", tx(year)).attr("cy", d => ty(ser[d][year - FIRST]));
     root.select("#exTlTitle").text(`Share of the globe past ${thr}°C`);
+    // like the top timeline: the chosen path is highlighted (display only; pick a path with the Emissions buttons)
     root.select("#exTlKey").html(`<strong>${year}</strong>: ` + ids.map(id =>
-      `<span class="ex-item"><span style="color:${A.COLOR[id]}">●</span> ${A.SHORT[id]} <strong>${ser[id][year - FIRST].toFixed(0)}%</strong></span>`).join(""));
+      `<span class="pick${id === scn ? " on" : ""}"><span style="color:${A.COLOR[id]}">●</span> ${A.SHORT[id]} <strong>${ser[id][year - FIRST].toFixed(0)}%</strong></span>`).join(""));
 
     const name = st.name || (pin.r === A.SD.r && pin.c === A.SD.c ? "San Diego" : A.fmtLatLon(pin.r, pin.c));
     root.select("#exPlaceTitle").text(`When ${name} passes each line`);
@@ -166,12 +167,19 @@
       const v = A.placeCross(id, t, pin.r, pin.c);
       if (v != null) pts.push({ t, id, i, v });
     }));
-    pg.selectAll("circle.pt").data(pts, d => d.t + d.id).join("circle").attr("class", "pt").attr("r", 3.5)
-      .attr("pointer-events", "none")
-      .attr("cx", d => px(Math.max(FIRST, d.v)))
-      .attr("cy", d => prow(d.t) + prow.bandwidth() / 2 + dy(d.i))
-      .attr("fill", d => A.COLOR[d.id]).attr("stroke", d => A.COLOR[d.id]).attr("stroke-width", 1.5)
-      .style("opacity", d => d.v <= year ? 1 : 0);
+    // like the top chart: a dot shows once the year reaches it, and the chosen path's dots are labelled with their year
+    pg.selectAll("g.pt").data(pts, d => d.t + d.id).join(enter => {
+      const e = enter.append("g").attr("class", "pt").attr("pointer-events", "none");
+      e.append("circle").attr("r", 3.5).attr("stroke-width", 1.5);
+      e.append("text").attr("class", "yrtxt").attr("x", 7).attr("y", 3.5);
+      return e;
+    }).attr("transform", d => `translate(${px(Math.max(FIRST, d.v))},${prow(d.t) + prow.bandwidth() / 2 + dy(d.i)})`)
+      .style("opacity", d => d.v <= year ? 1 : 0)
+      .each(function (d) {
+        const g = d3.select(this);
+        g.select("circle").attr("fill", A.COLOR[d.id]).attr("stroke", A.COLOR[d.id]);
+        g.select("text").text(d.id === scn && d.v <= year ? d.v : "").attr("fill", A.COLOR[d.id]);
+      });
   }
 
   A.on((s, keys) => {
