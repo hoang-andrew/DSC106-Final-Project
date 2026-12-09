@@ -1,10 +1,10 @@
 // Chart 1 (bottom-left panel): how much of the globe has crossed the threshold, by year, for each emissions path.
 // Display only: the story scroll moves the cursor, together with the map and the year ruler.
 // The chart is drawn only up to the current year, so it develops as the story scrolls (nothing from later years is shown).
-// Click a line's end label to show that path on the map.
+// Click a path in the legend under the chart to show that path on the map.
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
-  const W = 410, H = 160, m = { top: 8, right: 72, bottom: 22, left: 36 };
+  const W = 410, H = 160, m = { top: 8, right: 14, bottom: 22, left: 36 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
   const x = d3.scaleLinear().domain([FIRST, LAST]).range([0, iw]);
   const y = d3.scaleLinear().domain([0, 100]).range([ih, 0]);
@@ -28,11 +28,13 @@
   const lineG = g.append("g").attr("clip-path", "url(#tl-clip)");
   const paths = lineG.selectAll("path.ln").data(ids).join("path").attr("class", "ln")
     .attr("fill", "none").attr("stroke", d => A.COLOR[d]).attr("stroke-linejoin", "round");
-  const ends = g.selectAll("text.end").data(ids).join("text").attr("class", "end")
-    .attr("x", iw + 6).attr("fill", d => A.COLOR[d]).style("cursor", "pointer")
-    .on("click", (ev, d) => A.set({ scn: d }));
 
   // cursor: sits on the year under the ruler's line (whole years only), dots ride on the lines
+  d3.select("#tlReadout").on("click", ev => {
+    const btn = ev.target.closest(".pick");
+    if (btn) A.set({ scn: btn.dataset.id });
+  });
+
   const cg = g.append("g").attr("pointer-events", "none");
   const cLine = cg.append("line").attr("y1", 0).attr("y2", ih).attr("class", "cursor");
   const cDots = cg.selectAll("circle").data(ids).join("circle").attr("r", 3.5)
@@ -48,14 +50,6 @@
     cLine.attr("x1", x(yf)).attr("x2", x(yf));
     cDots.attr("cx", x(yf)).attr("cy", d => y(at(series[d], yf)));
     clipW.attr("width", x(yf));                                   // reveal the lines only up to now
-    // end labels ride at the tip of each line with the value so far, and keep a minimum gap so they stay readable
-    const lab = ids.map(id => ({ id, v: at(series[id], yf), y: y(at(series[id], yf)) })).sort((a, b) => a.y - b.y);
-    for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 13);
-    // near 0% the labels would stack below the plot and off the chart: keep the lowest above the x-axis, push the rest up
-    lab[lab.length - 1].y = Math.min(lab[lab.length - 1].y, ih - 6);
-    for (let i = lab.length - 2; i >= 0; i--) lab[i].y = Math.min(lab[i].y, lab[i + 1].y - 13);
-    const L = Object.fromEntries(lab.map(l => [l.id, l]));
-    ends.attr("y", d => L[d].y + 4).text(d => `${A.SHORT[d]} ${L[d].v.toFixed(0)}%`);
     // the "paths look alike" band grows with the story; its label appears only once the year reaches the split
     band.style("display", div ? null : "none").attr("x", 0).attr("width", div ? x(Math.min(div, yf)) : 0);
     bandTxt.style("display", div && div - FIRST > 12 && yf >= div ? null : "none");
@@ -67,8 +61,6 @@
     paths.attr("d", d => line(series[d]))
       .attr("stroke-width", d => d === scn ? 2.5 : 1.5).attr("opacity", d => d === scn ? 1 : 0.6);
 
-    ends.attr("font-weight", d => d === scn ? 700 : 400);
-
     // first year the spread between scenarios exceeds 5 percentage points (shared definition in state.js)
     div = A.splitYear(thr);
     bandTxt.attr("x", 4).text(div ? `Paths look alike until ~${div}` : "");
@@ -76,7 +68,7 @@
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
     d3.select("#tlTitle").text(`How much of the globe has passed ${thr}°C, by emissions path`);
     d3.select("#tlReadout").html(`<strong>${year}</strong>: ` + ids.map(id =>
-      `<span style="color:${A.COLOR[id]}">■</span> ${A.SHORT[id]} <strong>${series[id][year - FIRST].toFixed(0)}%</strong>`
+      `<button type="button" class="pick${id === scn ? " on" : ""}" data-id="${id}"><span style="color:${A.COLOR[id]}">■</span> ${A.SHORT[id]} <strong>${series[id][year - FIRST].toFixed(0)}%</strong></button>`
     ).join(" &nbsp;·&nbsp; "));
   }
 

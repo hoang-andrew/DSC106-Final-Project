@@ -68,7 +68,7 @@
       .each(function (d) {
         const s = d3.select(this), ok = d.v != null;
         const shown = ok ? d.v <= year : year >= LAST;      // has the ruler reached this dot's year yet?
-        s.style("opacity", shown ? 1 : 0.28);
+        s.style("opacity", shown ? 1 : 0).style("pointer-events", shown ? null : "none");
         s.select("circle").attr("fill", ok && shown ? A.COLOR[d.id] : "var(--bg)").attr("stroke", A.COLOR[d.id])
           .attr("stroke-width", ok ? 1.3 : 1.8);
         s.select("text").text(ok && shown && d.id === scn ? d.v : "").attr("fill", A.COLOR[d.id]);
@@ -80,19 +80,6 @@
     gmG.selectAll("path").data(gm, d => d.t).join("path")
       .attr("d", d3.symbol(d3.symbolDiamond, 50)).attr("fill", "var(--fg)").attr("stroke", "var(--bg)")
       .attr("transform", d => `translate(${x(d.v)},${rows(d.t) + rows.bandwidth() / 2 - 12})`);
-
-    // summary sentence for the selected threshold
-    const v = Object.fromEntries(ids.map(id => [id, A.placeCross(id, thr, r, c)]));
-    const reach = ids.filter(id => v[id] != null), never = ids.filter(id => v[id] == null);
-    let s;
-    if (!reach.length) s = `${place} does not reach ${thr}°C by 2100 under any of the three paths.`;
-    else {
-      const yrs = reach.map(id => v[id]), lo = d3.min(yrs), hi = d3.max(yrs);
-      s = `${place} crosses ${thr}°C ` + (lo === hi ? `in <strong>${lo}</strong>` : `between <strong>${lo}</strong> and <strong>${hi}</strong>`) +
-        ` (${reach.map(id => `${A.SHORT[id].toLowerCase()} ${v[id]}`).join(", ")})`;
-      s += never.length ? `, but <strong>never</strong> under the ${never.map(id => A.SHORT[id].toLowerCase()).join(" or ")} path${never.length > 1 ? "s" : ""}.` : ".";
-    }
-    d3.select("#placeReadout").html(s);
   }
 
   // follow the ruler (scroll.js calls A.moveRuler with the whole year each time the line crosses a year tick)

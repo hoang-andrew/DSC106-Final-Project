@@ -190,6 +190,10 @@ input[type=range] { accent-color: var(--hot); }
 .chart.dragging figcaption { cursor: grabbing; }
 .chart .readout { font-size: calc(.75rem * var(--cs)); color: var(--muted); line-height: 1.35; margin: 2px 0 0; min-height: 2.7em; }
 .chart .readout strong { color: var(--fg); }
+.chart .pick { all: unset; cursor: pointer; border-radius: 4px; padding: 0 3px; opacity: .75; }
+.chart .pick:hover, .chart .pick.on { opacity: 1; }
+.chart .pick.on { background: rgba(255, 255, 255, .08); }
+.chart .pick:focus-visible { outline: 2px solid var(--hot); }
 .chart svg text.end { font-size: 12px; }
 .chart .pt { transition: opacity .2s; }
 
