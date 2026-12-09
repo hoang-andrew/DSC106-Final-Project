@@ -86,7 +86,7 @@
     .on("mousemove", ev => {
       const { r, c } = cellAt(ev), v = A.grid(st.scn, st.thr)[r * nLon + c];
       hoverTxt.text(`${A.fmtLatLon(r, c)}: ` + (v == null ? `doesn't reach ${st.thr}°C by ${LAST}`
-        : v <= FIRST ? `already past ${st.thr}°C by ${FIRST}` : `passes ${st.thr}°C in ${v}`));
+        : `passes ${st.thr}°C in ${v}`));
     })
     .on("mouseleave", () => hoverTxt.text("Hover to see a place's year. Click to pick it."));
 
