@@ -32,7 +32,7 @@
     .attr("x", iw + 6).attr("fill", d => A.COLOR[d]).style("cursor", "pointer")
     .on("click", (ev, d) => A.set({ scn: d }));
 
-  // cursor: follows the ruler smoothly (fractional year), dots ride on the lines
+  // cursor: sits on the year under the ruler's line (whole years only), dots ride on the lines
   const cg = g.append("g").attr("pointer-events", "none");
   const cLine = cg.append("line").attr("y1", 0).attr("y2", ih).attr("class", "cursor");
   const cDots = cg.selectAll("circle").data(ids).join("circle").attr("r", 3.5)
@@ -69,14 +69,8 @@
 
     ends.attr("font-weight", d => d === scn ? 700 : 400);
 
-    // first year the spread between scenarios exceeds 5 percentage points
-    // (year after the LAST year where the spread is still <= 5 points, so early noise can't end the band)
-    div = null;
-    for (let i = LAST - FIRST; i >= 0; i--) {
-      const v = ids.map(id => series[id][i]);
-      if (d3.max(v) - d3.min(v) <= 5) { div = i === LAST - FIRST ? null : FIRST + i + 1; break; }
-      if (i === 0) div = FIRST;
-    }
+    // first year the spread between scenarios exceeds 5 percentage points (shared definition in state.js)
+    div = A.splitYear(thr);
     bandTxt.attr("x", 4).text(div ? `Paths look alike until ~${div}` : "");
 
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
@@ -86,7 +80,7 @@
     ).join(" &nbsp;·&nbsp; "));
   }
 
-  // scroll.js calls A.moveRuler on every scroll with the fractional year at the middle line; follow it too
+  // scroll.js calls A.moveRuler with the whole year under the middle line each time the line crosses a year tick
   const prevMove = A.moveRuler;
   A.moveRuler = yf => { if (prevMove) prevMove(yf); lastFloat = yf; moveCursor(yf); };
 

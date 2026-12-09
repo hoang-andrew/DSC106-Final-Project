@@ -13,8 +13,8 @@ window.APP = (function () {
   const wts = d3.range(nCells).map(i => Math.cos(lat[Math.floor(i / nLon)] * Math.PI / 180));
   const wTotal = d3.sum(wts);
 
-  // The model's longitudes only reach about +-179.4, so the 1-degree edge columns come out NaN.
-  // Copy the neighbouring column in until the notebook export extrapolates when regridding.
+  // The model's longitudes only reach about +-179.4. The notebook export now extrapolates when regridding, so the
+  // 1-degree edge columns are filled; this stays as a safety net for older exports that left them empty.
   function healEdges(src) {
     const out = src.slice();
     for (let r = 0; r < nLat; r++) {
@@ -55,6 +55,32 @@ window.APP = (function () {
     return isFinite(med) ? med : null;
   }
 
+  // Area-weighted median crossing year of the cells whose latitude passes inBand ("never" counts as later than any year)
+  function bandMedian(s, t, inBand) {
+    const g = grid(s, t), items = [];
+    let tot = 0;
+    for (let i = 0; i < nCells; i++) {
+      if (!inBand(lat[Math.floor(i / nLon)])) continue;
+      items.push([g[i] == null ? Infinity : g[i], wts[i]]); tot += wts[i];
+    }
+    items.sort((a, b) => a[0] - b[0]);
+    let acc = 0;
+    for (const [v, w] of items) { acc += w; if (acc >= tot / 2) return isFinite(v) ? v : null; }
+    return null;
+  }
+
+  // First year the emissions paths visibly split at threshold t: the year after the LAST year where the share of the
+  // globe past t is within `gap` percentage points across all paths (so early noise can't end the "alike" span).
+  // null = they never split by 2100.
+  function splitYear(t, gap = 5) {
+    const ser = D.scenarios.map(s => cum(s.id, t));
+    for (let i = LAST - FIRST; i >= 0; i--) {
+      const v = ser.map(a => a[i]);
+      if (d3.max(v) - d3.min(v) <= gap) return i === LAST - FIRST ? null : FIRST + i + 1;
+    }
+    return FIRST;
+  }
+
   const fmtLatLon = (r, c) => {
     const la = lat[r], lo = lon[c];
     return `${Math.abs(la)}°${la < 0 ? "S" : "N"}, ${Math.abs(lo)}°${lo < 0 ? "W" : "E"}`;
@@ -84,6 +110,6 @@ window.APP = (function () {
   const SHORT = { ssp126: "Low", ssp245: "Middle", ssp585: "High" };
   const label = id => D.scenarios.find(s => s.id === id).label;
 
-  return { D, FIRST, LAST, nLat, nLon, STEP, lat, lon, wts, wTotal, grid, cum, placeCross,
+  return { D, FIRST, LAST, nLat, nLon, STEP, lat, lon, wts, wTotal, grid, cum, placeCross, bandMedian, splitYear,
            fmtLatLon, SD, state, set, on, COLOR, SHORT, label };
 })();

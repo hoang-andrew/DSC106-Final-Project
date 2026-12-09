@@ -95,7 +95,7 @@
     d3.select("#placeReadout").html(s);
   }
 
-  // follow the ruler smoothly between whole years (scroll.js calls A.moveRuler on every scroll)
+  // follow the ruler (scroll.js calls A.moveRuler with the whole year each time the line crosses a year tick)
   let lastFloat = A.state.year;
   const prevMove = A.moveRuler;
   A.moveRuler = yf => { if (prevMove) prevMove(yf); lastFloat = yf; moveCursor(yf); };

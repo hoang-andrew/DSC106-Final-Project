@@ -32,6 +32,19 @@
   const placeName = () => A.state.pinName || (isSD() ? "San Diego" : "the place you pinned");
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const b = x => `<strong>${x}</strong>`;
+  const IDS = A.D.scenarios.map(s => s.id);
+  // "early 2030s" / "mid 2030s" / "late 2030s"
+  const era = y => `${y % 10 <= 3 ? "early" : y % 10 <= 6 ? "mid" : "late"} ${y - (y % 10)}s`;
+  // "2018" or "2018 to 2020": the spread of a value across the emissions paths (nulls dropped)
+  const span = vals => {
+    const v = vals.filter(x => x != null);
+    if (!v.length) return null;
+    const lo = d3.min(v), hi = d3.max(v);
+    return lo === hi ? `${lo}` : `${lo} to ${hi}`;
+  };
+  // year the paths visibly split at 1.5°C, and the Arctic's (north of 66°N) median 1.5°C crossing year on each path
+  const SPLIT15 = A.splitYear(1.5);
+  const ARCTIC15 = span(IDS.map(id => A.bandMedian(id, 1.5, la => la > 66)));
 
   const STEPS = {
     and: {
@@ -45,15 +58,20 @@
     },
     surprise: {
       view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2025, year: 2030,
-      text: () => `Some places are already there. The Arctic passed 1.5°C around 2018 to 2020` +
-        (age(2020) != null && age(2020) >= 0 ? `, when you were ${b(age(2020))}` : ``) +
-        `. By 2030, ${b(pct("ssp585", 1.5, 2030) + "%")} of the globe has crossed it.`,
+      text: () => {
+        // age at the latest of the Arctic years (the "2020" in "2018 to 2020")
+        const arcticEnd = ARCTIC15 && +ARCTIC15.split(" ").pop(), a = arcticEnd ? age(arcticEnd) : null;
+        return `Some places are already there. ` +
+          (ARCTIC15 ? `The Arctic passed 1.5°C around ${ARCTIC15}` + (a != null && a >= 0 ? `, when you were ${b(a)}` : ``) + `. ` : ``) +
+          `By 2030, ${b(pct("ssp585", 1.5, 2030) + "%")} of the globe has crossed it.`;
+      },
     },
     but: {
       view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
       text: () => {
         const a1 = age(2030), a2 = age(2060);
-        return `The globe doesn’t warm evenly, and after the 2030s the paths split apart. Under high emissions, the share past 1.5°C ` +
+        const split = SPLIT15 == null ? `the paths stay close` : `from around ${SPLIT15} the paths split apart`;
+        return `The globe doesn’t warm evenly, and ${split}. Under high emissions, the share past 1.5°C ` +
           `climbs from ${b(pct("ssp585", 1.5, 2030) + "%")} in 2030 to ${b(pct("ssp585", 1.5, 2060) + "%")} in 2060.` +
           (a1 != null && a1 >= 0 ? ` That’s while you go from ${a1} to ${a2}.` : "");
       },
@@ -188,8 +206,8 @@
   addEventListener("resize", layoutTimeline);
   document.fonts.ready.then(layoutTimeline);
 
-  // The year follows the scroll but glides toward it instead of jumping, so the map steps through every year
-  // (a wheel click is ~55 px in the story, about 3 years in the 2030-2060 and 2060-2100 steps; the scrollbar can jump further).
+  // Phones only (no ruler there): the year follows the story steps but glides toward the target instead of jumping,
+  // so the map steps through every year. On desktop the year comes straight from the ruler (placeNowLine below).
   const YEAR_EASE_MS = 60;    // smaller = snappier, larger = smoother
   let targetYear = FIRST, shownYear = FIRST, yearRaf = null, lastFrame = 0;
   function goYear(y) {
@@ -277,7 +295,7 @@
 
   const STORY_WHEEL = 0.33;    // after 2100 only: distance per click as a share of the browser's usual (33 px)
   const STORY_EASE_MS = 45;    // how quickly each click settles: motion stops ~0.2 s after the last click
-  let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0, snapping = false;
+  let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0;
   function storyGlide(now) {
     const dt = Math.min(now - storyFrame, 50);
     storyFrame = now;
@@ -285,16 +303,14 @@
     if (Math.abs(storyTarget - storyPos) < 0.5) storyPos = storyTarget;
     scrollTo({ top: Math.round(storyPos), behavior: "instant" });   // whole pixels, so the sticky year line never shifts by a sub-pixel
     storyRaf = storyPos === storyTarget ? null : requestAnimationFrame(storyGlide);
-    if (!storyRaf) snapping = false;
   }
   // Story wheel: on the ruler (2000-2100) one notch moves YEARS_PER_NOTCH years (a trackpad: the same per ~100 px of
-  // swipe). After a short pause the page snaps to the nearest whole year (snapToYear below). The year line itself is
-  // fixed by CSS, so only the ruler, boxes, charts and map move. After 2100 a notch moves 100 x STORY_WHEEL px.
+  // swipe). The page stays wherever it stops (no snapping); the year changes only when the line crosses a year tick
+  // (placeNowLine below). The year line itself is fixed by CSS, so only the ruler, boxes, charts and map move.
+  // After 2100 a notch moves 100 x STORY_WHEEL px.
   const YEARS_PER_NOTCH = 1;
   function storyWheel(ev, storyTop) {
-    // start from where the page is now, also when a snap is still gliding (its target may be ahead of you,
-    // so adding a backwards notch to it could still carry the page forwards)
-    if (!storyRaf || snapping) { storyPos = storyTarget = scrollY; snapping = false; }
+    if (!storyRaf) storyPos = storyTarget = scrollY;   // start from where the page is now
     const notches = ev.deltaMode !== 0 || Math.abs(ev.deltaY) >= 50 ? Math.sign(ev.deltaY) : ev.deltaY / 100;   // mouse | trackpad
     const origin = docTop(yearRuler) - OFFSET * innerHeight;      // scroll position where 2000 sits on the line
     const end = origin + (LAST - FIRST) * PX_PER_YEAR;
@@ -307,30 +323,6 @@
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: storyTarget, behavior: "instant" });
     if (!storyRaf) { storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide); }
   }
-
-  const SNAP_IDLE_MS = 400;    // how long the page must sit still before it snaps to a year
-  let snapTimer = null;
-  function snapToYear() {
-    if (storyRaf || anim || innerWidth <= 860) return;           // still moving, or phone layout (no ruler)
-    const origin = docTop(yearRuler) - OFFSET * innerHeight;     // scroll position where 2000 sits on the line
-    const end = origin + (LAST - FIRST) * PX_PER_YEAR, y = scrollY;
-    if (y < origin - PX_PER_YEAR / 2 || y > end + PX_PER_YEAR / 2) return;   // outside the ruler: leave it
-    // snap on in the direction the page was last moving (never back the way it came), so nothing jitters backwards;
-    // within ~1 px of a tick counts as on it
-    const k = (y - origin) / PX_PER_YEAR, kk = lastDir >= 0 ? Math.ceil(k - 0.05) : Math.floor(k + 0.05);
-    const t = Math.max(origin, Math.min(end, origin + kk * PX_PER_YEAR));
-    if (Math.abs(t - y) < 1) return;
-    storyPos = y; storyTarget = t; snapping = true;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: t, behavior: "instant" });
-    storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide);
-  }
-  // every scroll (wheel, scrollbar, keys) restarts the wait; the snap's own glide ends on a year, so it stops there
-  let lastY = scrollY, lastDir = 1;                // 1 = was scrolling down (later years), -1 = up
-  addEventListener("scroll", () => {
-    if (scrollY !== lastY) { lastDir = Math.sign(scrollY - lastY); lastY = scrollY; }
-    clearTimeout(snapTimer);
-    snapTimer = setTimeout(snapToYear, SNAP_IDLE_MS);
-  }, { passive: true });
 
   let introGesture = false;
   addEventListener("wheel", ev => {
@@ -432,18 +424,48 @@
     reveal.html(s).classed("show", true);
   }
 
+  // ---- takeaway (below the story): every figure computed from the data, using San Diego (the default pin) ----
+  function fillTakeaway() {
+    const p = (s, t) => Math.round(pct(s, t, LAST));
+    const sd = (s, t) => A.placeCross(s, t, A.SD.r, A.SD.c);
+    let s = SPLIT15 == null
+      ? `Through ${LAST} the low, middle and high paths stay within a few points of each other at 1.5°C. `
+      : `Until the ${era(SPLIT15 - 1)} the low, middle and high paths are nearly indistinguishable. After that they fan out: `;
+    s += `by ${LAST}, 2°C reaches ${p("ssp585", 2)}% of the globe under high emissions but only ${p("ssp126", 2)}% under low.`;
+
+    const h15 = sd("ssp585", 1.5), l15 = sd("ssp126", 1.5), h2 = sd("ssp585", 2), l2 = sd("ssp126", 2);
+    if (h15 != null && l15 != null) {
+      const gap = Math.abs(l15 - h15);
+      s += gap === 0 ? ` San Diego crosses 1.5°C in ${h15} under both high and low emissions`
+        : ` San Diego’s 1.5°C date moves by ${gap <= 10 ? "only about " : ""}${gap} year${gap === 1 ? "" : "s"} between paths (${h15} to ${l15})`;
+      if (h2 == null) s += `, and it doesn’t reach 2°C by ${LAST} under any path.`;
+      else if (l2 == null) s += `, yet its 2°C date is ${h2} under high emissions and does not exist at all under low.`;
+      else s += `, while its 2°C date is ${h2} under high emissions and ${l2} under low.`;
+    } else if (h15 != null) {
+      s += ` San Diego crosses 1.5°C in ${h15} under high emissions but never under low.`;
+    }
+    d3.select("#takeawayText").text(s);
+    d3.select("#takeawaySplit").text(SPLIT15 == null ? `${LAST}` : `about ${SPLIT15}`);
+  }
+  fillTakeaway();
+
   showView("map");
   A.set({ year: FIRST });
-  // The current-year line is placed straight from the scroll position (no easing), so once the map locks it stays
-  // fixed at the middle of the screen (the OFFSET line) while the ruler, boxes and charts move past it. Before the
-  // story it rides in on the 2000 mark; after 2100 it leaves on the 2100 mark (A.moveRuler clamps to 2000-2100).
-  // The year (map, readout, charts, dots) is read from the ruler under the line on every scroll, so it always matches
-  // the ruler: it can't get stuck if scrollama misses an update, and it is right straight after a reload.
+  // The current-year line is held at the middle of the screen by CSS while the ruler, boxes and charts move past it.
+  // The year (map, readout, chart cursors, dots) is the last year tick the line has crossed: it changes exactly when
+  // the line passes a tick, in either direction, and not in between (scrolling down past the 2031 tick shows 2031;
+  // scrolling back up past it shows 2030). It is read from the ruler on every scroll, so it always matches the ruler:
+  // it can't get stuck if scrollama misses an update, and it is right straight after a reload.
+  const TICK_EPS = 0.03;   // ~0.7 px: sitting on a tick (give or take sub-pixel rounding) counts as having crossed it
+  let tickYear = null;
   function placeNowLine() {
     if (!rulerOn()) return;
     const yf = FIRST + (innerHeight * OFFSET - yearRuler.getBoundingClientRect().top) / PX_PER_YEAR;
-    A.moveRuler(yf);
-    goYear(Math.max(FIRST, Math.min(LAST, yf)));
+    const y = Math.max(FIRST, Math.min(LAST, Math.floor(yf + TICK_EPS)));
+    if (y === tickYear && y === A.state.year) return;    // still between the same two ticks: nothing changes
+    tickYear = y;
+    A.moveRuler(y);
+    if (y !== A.state.year) A.set({ year: y });
   }
   addEventListener("scroll", placeNowLine, { passive: true });
   addEventListener("resize", placeNowLine);
