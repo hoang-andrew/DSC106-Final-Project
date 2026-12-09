@@ -145,7 +145,7 @@ input[type=range] { accent-color: var(--hot); }
   .story-step .txt { opacity: .9; }
 }
 /* vertical timeline beside the story text: the single clock for every view */
-.vtime { position: sticky; top: 0; height: 100vh; box-sizing: border-box; flex: 0 0 124px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 12px; }
+.vtime { position: sticky; top: 0; height: 100vh; box-sizing: border-box; flex: 0 0 124px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 0 56px; }
 .vtime svg { width: 100%; flex: 1 1 0; height: 0; min-height: 0; }
 .vtime output { font-family: var(--serif); font-size: 1.6rem; font-weight: 600; color: var(--hot); font-variant-numeric: tabular-nums; }
 .tb-track { fill: var(--line); }
@@ -157,6 +157,6 @@ input[type=range] { accent-color: var(--hot); }
 #timebar { outline-offset: 2px; }
 @media (max-width: 860px) {
   .steps { width: 100%; flex: none; gap: 8px; }
-  .vtime { top: 62vh; height: 38vh; flex-basis: 96px; }
+  .vtime { top: 62vh; height: 38vh; flex-basis: 96px; padding-bottom: 24px; }
   .vtime output { font-size: 1.2rem; }
 }
