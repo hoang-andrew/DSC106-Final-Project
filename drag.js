@@ -1,8 +1,8 @@
 (() => {
   const area = document.querySelector(".graphic"), rail = document.querySelector(".yearrail");
 
-  document.querySelectorAll(".chart").forEach(box => {
-    const grip = box.querySelector("figcaption");
+  document.querySelectorAll(".chart, .legend").forEach(box => {
+    const grip = box.querySelector("figcaption, .key-title");
     let dx = 0, dy = 0, drag = null;
 
     const clampTo = (x, y) => {
@@ -48,5 +48,5 @@
     toggle.setAttribute("aria-expanded", !hide);
   });
 
-  addEventListener("resize", () => document.querySelectorAll(".chart").forEach(box => (box.style.transform = "")));
+  addEventListener("resize", () => document.querySelectorAll(".chart, .legend").forEach(box => (box.style.transform = "")));
 })();

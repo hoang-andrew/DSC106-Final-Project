@@ -203,7 +203,12 @@ input[type=range] { accent-color: var(--hot); }
   padding: calc(8px * var(--cs)) calc(10px * var(--cs)); background: rgba(15, 23, 36, .9); border: 1px solid var(--line); border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .45); font-size: calc(.75rem * var(--cs)); }
 .legend p { margin: 0; }
-.legend .key-title { font-size: calc(.8rem * var(--cs)); font-weight: 600; margin-bottom: 6px; line-height: 1.3; }
+.legend .key-title { font-size: calc(.8rem * var(--cs)); font-weight: 600; margin-bottom: 6px; line-height: 1.3;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.legend .key-title::before { content: "⠿"; color: var(--muted); margin-right: 6px; }
+.legend .key-title:hover::before, .legend.dragging .key-title::before { color: var(--hot); }
+.legend.dragging { box-shadow: 0 12px 36px rgba(0, 0, 0, .6); }
+.legend.dragging .key-title { cursor: grabbing; }
 .legend svg { display: block; width: 100%; height: auto; overflow: visible; }
 .legend .axis text { font-size: 11px; fill: var(--muted); }
 .legend .axis line { stroke: var(--muted); }

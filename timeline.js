@@ -17,8 +17,6 @@
     .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("d")));
 
   // annotation: shaded span where the three futures are still indistinguishable
-  const band = g.append("rect").attr("y", 0).attr("height", ih).attr("class", "band");
-  const bandTxt = g.append("text").attr("class", "note-txt").attr("y", 12).style("font-size", "11px");
 
   const ids = D.scenarios.map(s => s.id);
   const line = d3.line().x((d, i) => x(FIRST + i)).y(d => y(d));
@@ -40,7 +38,7 @@
   const cDots = cg.selectAll("circle").data(ids).join("circle").attr("r", 3.5)
     .attr("fill", d => A.COLOR[d]).attr("stroke", "var(--bg)").attr("stroke-width", 1.2);
 
-  let series = {}, lastFloat = A.state.year, div = null;
+  let series = {}, lastFloat = A.state.year;
   const at = (s, yf) => {                     // series value at a fractional year
     const i = Math.max(0, Math.min(LAST - FIRST, yf - FIRST)), a = Math.floor(i), b = Math.min(LAST - FIRST, a + 1);
     return s[a] + (s[b] - s[a]) * (i - a);
@@ -50,9 +48,6 @@
     cLine.attr("x1", x(yf)).attr("x2", x(yf));
     cDots.attr("cx", x(yf)).attr("cy", d => y(at(series[d], yf)));
     clipW.attr("width", x(yf));                                   // reveal the lines only up to now
-    // the "paths look alike" band grows with the story; its label appears only once the year reaches the split
-    band.style("display", div ? null : "none").attr("x", 0).attr("width", div ? x(Math.min(div, yf)) : 0);
-    bandTxt.style("display", div && div - FIRST > 12 && yf >= div ? null : "none");
   }
 
   function render() {
@@ -61,9 +56,6 @@
     paths.attr("d", d => line(series[d]))
       .attr("stroke-width", d => d === scn ? 2.5 : 1.5).attr("opacity", d => d === scn ? 1 : 0.6);
 
-    // first year the spread between scenarios exceeds 5 percentage points (shared definition in state.js)
-    div = A.splitYear(thr);
-    bandTxt.attr("x", 4).text(div ? `Paths look alike until ~${div}` : "");
 
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
     d3.select("#tlTitle").text(`How much of the globe has passed ${thr}°C, by emissions path`);

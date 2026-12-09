@@ -1,15 +1,14 @@
 // Chart 2 (bottom-left panel): when does the pinned place cross each threshold, under each emissions path?
-// A dot is faint until the year on the ruler passes its crossing year, then it fills in. "Not by 2100" dots are
-// confirmed (drawn strong) once the ruler reaches 2100. Click a row to show that threshold on the map.
+// A dot is hidden until the year on the ruler passes its crossing year. Paths that never reach a line by 2100
+// get no dot on that row. Click a row to show that threshold on the map.
 // Default pin is San Diego; click the map to pin anywhere. Optional global-mean markers appear if
 // data/series_data.js (window.SERIES) has been exported from the notebook.
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
-  const W = 410, H = 190, m = { top: 30, right: 82, bottom: 22, left: 42 };
+  const W = 410, H = 190, m = { top: 30, right: 36, bottom: 22, left: 42 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
   const x = d3.scaleLinear().domain([FIRST, LAST]).range([0, iw]);
   const rows = d3.scaleBand().domain(D.thresholds).range([0, ih]).padding(0.15);
-  const GUT = iw + 44;                                   // x of the "not by 2100" column
   const ids = D.scenarios.map(s => s.id), dy = i => (i - 1) * 7;
 
   const svg = d3.select("#place").attr("viewBox", `0 0 ${W} ${H}`);
@@ -17,7 +16,6 @@
 
   g.append("g").attr("class", "axis").attr("transform", `translate(0,${ih})`)
     .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("d")));
-  g.append("text").attr("class", "label").attr("x", GUT).attr("y", -6).attr("text-anchor", "middle").style("font-size", "11px").text("Not by 2100");
   // legend
   const lgd = svg.append("g").attr("transform", `translate(${m.left},10)`);
   ids.forEach((id, i) => {
@@ -57,22 +55,23 @@
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
 
     const pts = [];
-    D.thresholds.forEach(t => ids.forEach((id, i) => pts.push({ t, id, i, v: A.placeCross(id, t, r, c) })));
+    D.thresholds.forEach(t => ids.forEach((id, i) => {
+      const v = A.placeCross(id, t, r, c);
+      if (v != null) pts.push({ t, id, i, v });
+    }));
     dotsG.selectAll("g.pt").data(pts, d => d.t + d.id).join(enter => {
       const e = enter.append("g").attr("class", "pt");
       e.append("circle").attr("r", 4);
       e.append("text").attr("class", "yrtxt").attr("x", 7).attr("y", 3.5);
       e.append("title");
       return e;
-    }).attr("transform", d => `translate(${d.v == null ? GUT + dy(d.i) * 1.4 : x(Math.max(FIRST, d.v))},${rows(d.t) + rows.bandwidth() / 2 + dy(d.i)})`)
+    }).attr("transform", d => `translate(${x(Math.max(FIRST, d.v))},${rows(d.t) + rows.bandwidth() / 2 + dy(d.i)})`)
       .each(function (d) {
-        const s = d3.select(this), ok = d.v != null;
-        const shown = ok ? d.v <= year : year >= LAST;      // has the ruler reached this dot's year yet?
+        const s = d3.select(this), shown = d.v <= year;
         s.style("opacity", shown ? 1 : 0).style("pointer-events", shown ? null : "none");
-        s.select("circle").attr("fill", ok && shown ? A.COLOR[d.id] : "var(--bg)").attr("stroke", A.COLOR[d.id])
-          .attr("stroke-width", ok ? 1.3 : 1.8);
-        s.select("text").text(ok && shown && d.id === scn ? d.v : "").attr("fill", A.COLOR[d.id]);
-        s.select("title").text(`${A.label(d.id)}: ` + (ok ? `crosses ${d.t}°C in ${d.v}` : `does not reach ${d.t}°C by 2100`));
+        s.select("circle").attr("fill", A.COLOR[d.id]).attr("stroke", A.COLOR[d.id]).attr("stroke-width", 1.3);
+        s.select("text").text(shown && d.id === scn ? d.v : "").attr("fill", A.COLOR[d.id]);
+        s.select("title").text(`${A.label(d.id)}: crosses ${d.t}°C in ${d.v}`);
       });
 
     const gm = D.thresholds.map(t => ({ t, v: gmCross(scn, t) })).filter(d => d.v != null);
