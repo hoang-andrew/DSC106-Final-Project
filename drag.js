@@ -1,5 +1,6 @@
 (() => {
-  const area = document.querySelector(".graphic"), rail = document.querySelector(".yearrail");
+  const area = document.querySelector(".graphic"), rail = document.querySelector(".yearrail"), charts = document.querySelector("#charts"),
+    btnRow = document.querySelector(".zoombtns .row");
 
   document.querySelectorAll(".chart, .legend").forEach(box => {
     const grip = box.querySelector("figcaption, .key-title");
@@ -7,9 +8,9 @@
 
     const clampTo = (x, y) => {
       const home = box.getBoundingClientRect(), bounds = area.getBoundingClientRect();
-      const left = home.left - dx, top = home.top - dy;
-      dx = Math.min(Math.max(x, bounds.left - left), rail.getBoundingClientRect().left - left - home.width);
-      dy = Math.min(Math.max(y, bounds.top - top), bounds.bottom - top - home.height);
+      const left = home.left - dx, top = home.top - dy, gap = parseFloat(getComputedStyle(charts).left);
+      dx = Math.min(Math.max(x, bounds.left + gap - left), rail.getBoundingClientRect().left - gap - left - home.width);
+      dy = Math.min(Math.max(y, Math.max(bounds.top, btnRow.getBoundingClientRect().bottom) + gap - top), bounds.bottom - gap - top - home.height);
       box.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
     };
 
@@ -41,7 +42,10 @@
     });
   });
 
-  const charts = document.querySelector("#charts"), toggle = document.querySelector("#chartsToggle");
+  const legend = document.querySelector(".legend");
+  new ResizeObserver(() => (legend.style.width = btnRow.getBoundingClientRect().width + "px")).observe(btnRow);
+
+  const toggle = document.querySelector("#chartsToggle");
   toggle.addEventListener("click", () => {
     const hide = charts.classList.toggle("hidden");
     toggle.textContent = hide ? "Show charts" : "Hide charts";

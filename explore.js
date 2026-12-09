@@ -39,6 +39,20 @@
   const marker = over.append("circle").attr("r", 3).attr("class", "ex-pin");
   const hoverTxt = root.select("#exHover");
 
+  const key = d3.select(canvas.parentNode).append("div").attr("class", "ex-legend");
+  const KW = 180, kx = d3.scaleLinear().domain([FIRST, LAST]).range([0, KW]);
+  const ksvg = key.append("svg").attr("viewBox", `-14 -3 ${KW + 28} 30`);
+  ksvg.append("defs").append("linearGradient").attr("id", "exgrad")
+    .selectAll("stop").data(d3.range(0, 1.01, 0.1)).join("stop")
+    .attr("offset", t => t).attr("stop-color", t => ramp(FIRST + 1 + t * (LAST - FIRST - 1)));
+  ksvg.append("rect").attr("width", KW).attr("height", 10).attr("fill", "url(#exgrad)");
+  const kLater = ksvg.append("rect").attr("height", 10).attr("fill", NEVER);
+  ksvg.append("g").attr("class", "axis").attr("transform", "translate(0,10)")
+    .call(d3.axisBottom(kx).tickValues([2000, 2050, 2100]).tickFormat(d3.format("d")).tickSize(3))
+    .call(ax => ax.select(".domain").remove());
+  const kNow = ksvg.append("line").attr("class", "key-now").attr("y1", -3).attr("y2", 13);
+  key.append("p").attr("class", "ex-legend-gray").html(`<i style="background:${NEVER}"></i>Not yet, or never`);
+
   const cellAt = ev => {
     const b = canvas.getBoundingClientRect();
     const c = Math.min(nLon - 1, Math.max(0, Math.floor((ev.clientX - b.left) / b.width * nLon)));
@@ -108,6 +122,8 @@
       img.data[o] = col.r; img.data[o + 1] = col.g; img.data[o + 2] = col.b; img.data[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
+    kLater.attr("x", kx(year)).attr("width", KW - kx(year));
+    kNow.attr("x1", kx(year)).attr("x2", kx(year));
     marker.attr("cx", pin.c + 0.5).attr("cy", nLat - 1 - pin.r + 0.5);
     root.select("#exMapTitle").text(`Year each place passes ${thr}°C, ${A.SHORT[scn].toLowerCase()} emissions, as of ${year}`);
 
