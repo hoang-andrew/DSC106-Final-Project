@@ -40,8 +40,10 @@
   const hoverTxt = root.select("#exHover");
 
   const key = d3.select(canvas.parentNode).append("div").attr("class", "ex-legend");
+  key.append("span").attr("class", "ex-grip").attr("aria-hidden", true).text("⠿");
+  const keyBody = key.append("div").attr("class", "ex-keybody");
   const KW = 180, kx = d3.scaleLinear().domain([FIRST, LAST]).range([0, KW]);
-  const ksvg = key.append("svg").attr("viewBox", `-14 -3 ${KW + 28} 30`);
+  const ksvg = keyBody.append("svg").attr("viewBox", `-14 -3 ${KW + 28} 30`);
   ksvg.append("defs").append("linearGradient").attr("id", "exgrad")
     .selectAll("stop").data(d3.range(0, 1.01, 0.1)).join("stop")
     .attr("offset", t => t).attr("stop-color", t => ramp(FIRST + 1 + t * (LAST - FIRST - 1)));
@@ -51,7 +53,7 @@
     .call(d3.axisBottom(kx).tickValues([2000, 2050, 2100]).tickFormat(d3.format("d")).tickSize(3))
     .call(ax => ax.select(".domain").remove());
   const kNow = ksvg.append("line").attr("class", "key-now").attr("y1", -3).attr("y2", 13);
-  key.append("p").attr("class", "ex-legend-gray").html(`<i style="background:${NEVER}"></i>Not reached yet`);
+  keyBody.append("p").attr("class", "ex-legend-gray").html(`<i style="background:${NEVER}"></i>Not reached yet`);
 
   let kdx = 0, kdy = 0, kdrag = null;
   const moveKey = (x, y) => {
