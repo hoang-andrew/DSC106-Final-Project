@@ -60,8 +60,8 @@
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
     d3.select("#tlTitle").text(`How much of the globe has passed ${thr}°C, by emissions path`);
     d3.select("#tlReadout").html(`<strong>${year}</strong>: ` + ids.map(id =>
-      `<button type="button" class="pick${id === scn ? " on" : ""}" data-id="${id}"><span style="color:${A.COLOR[id]}">■</span> ${A.SHORT[id]} <strong>${series[id][year - FIRST].toFixed(0)}%</strong></button>`
-    ).join(" &nbsp;·&nbsp; "));
+      `<button type="button" class="pick${id === scn ? " on" : ""}" data-id="${id}"><span style="color:${A.COLOR[id]}">●</span> ${A.SHORT[id]} <strong>${series[id][year - FIRST].toFixed(0)}%</strong></button>`
+    ).join(" "));
   }
 
   // scroll.js calls A.moveRuler with the whole year under the middle line each time the line crosses a year tick

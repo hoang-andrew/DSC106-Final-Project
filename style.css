@@ -192,7 +192,7 @@ input[type=range] { accent-color: var(--hot); }
 .chart .readout { font-size: calc(.75rem * var(--cs)); color: var(--muted); line-height: 1.35; margin: 2px 0 4px; }
 .charts.hidden { display: none; }
 .chart .readout strong { color: var(--fg); }
-.chart .pick { all: unset; cursor: pointer; border-radius: 4px; padding: 0 3px; opacity: .75; }
+.chart .pick { all: unset; cursor: pointer; border-radius: 4px; padding: 0 3px; margin-right: 8px; opacity: .75; }
 .chart .pick:hover, .chart .pick.on { opacity: 1; }
 .chart .pick.on { background: rgba(255, 255, 255, .08); }
 .chart .pick:focus-visible { outline: 2px solid var(--hot); }
@@ -227,8 +227,9 @@ input[type=range] { accent-color: var(--hot); }
 .ex-seg button.on { background: var(--fg); color: var(--bg); }
 .ex-seg button i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .ex-yr { flex: 1; min-width: 260px; }
-.ex-yr input { flex: 1; }
-.ex-yr output { color: var(--fg); font-weight: 600; min-width: 3ch; }
+.ex-yr input { flex: 1; min-width: 0; }
+.ex-yr output { color: var(--fg); font-weight: 600; width: 4ch; font-variant-numeric: tabular-nums; }
+#exPlay { width: 92px; flex: none; text-align: center; }
 .ex-card { margin: 0; padding: 10px 12px; background: var(--accent); border: 1px solid var(--line); border-radius: 8px; }
 .ex-card figcaption { font-size: .85rem; font-weight: 600; margin-bottom: 6px; }
 .ex-map { position: relative; cursor: crosshair; }
@@ -250,6 +251,8 @@ input[type=range] { accent-color: var(--hot); }
 .ex-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .ex-key { margin: 0 0 4px; font-size: .75rem; color: var(--muted); }
 .ex-key strong { color: var(--fg); }
+.ex-key .ex-item { margin-right: 14px; white-space: nowrap; }
+.ex-key .ex-item:last-child { margin-right: 0; }
 .ex-never { color: var(--muted); }
 .ex-card .rowbg.sel { fill: rgba(255, 255, 255, .07); }
 

@@ -134,7 +134,7 @@
     tdots.attr("cx", tx(year)).attr("cy", d => ty(ser[d][year - FIRST]));
     root.select("#exTlTitle").text(`Share of the globe past ${thr}°C`);
     root.select("#exTlKey").html(`<strong>${year}</strong>: ` + ids.map(id =>
-      `<span style="color:${A.COLOR[id]}">■</span> ${A.SHORT[id]} <strong>${ser[id][year - FIRST].toFixed(0)}%</strong>`).join(" · "));
+      `<span class="ex-item"><span style="color:${A.COLOR[id]}">●</span> ${A.SHORT[id]} <strong>${ser[id][year - FIRST].toFixed(0)}%</strong></span>`).join(""));
 
     const name = st.name || (pin.r === A.SD.r && pin.c === A.SD.c ? "San Diego" : A.fmtLatLon(pin.r, pin.c));
     root.select("#exPlaceTitle").text(`When ${name} passes each line`);
