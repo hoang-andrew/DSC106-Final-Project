@@ -20,7 +20,7 @@
   const svg = d3.select("#chart");
   let W = 0, H = 0, K0 = 1;                          // screen size, and the zoom at which the map fills the screen height
 
-  const rightPad = () => (innerWidth > 860 ? 366 : 0);   // width covered by the story column and year rail (380 * UI scale .7 + 84 + 16; see --s in style.css)
+  const rightPad = () => (innerWidth > 860 ? 404 : 0);   // width covered by the story column and year rail (380 * UI scale .8 + 84 + 16; see --s in style.css)
   const centerX = () => (W - rightPad()) / 2;
   const centerY = () => (innerWidth > 860 ? H / 2 : H * 0.3);
 
