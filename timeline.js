@@ -4,7 +4,7 @@
 // Click a path in the legend under the chart to show that path on the map.
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
-  const W = 410, H = 160, m = { top: 8, right: 14, bottom: 22, left: 36 };
+  const W = 410, H = 170, m = { top: 8, right: 14, bottom: 22, left: 36 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
   const x = d3.scaleLinear().domain([FIRST, LAST]).range([0, iw]);
   const y = d3.scaleLinear().domain([0, 100]).range([ih, 0]);

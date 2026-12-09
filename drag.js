@@ -41,5 +41,12 @@
     });
   });
 
+  const charts = document.querySelector("#charts"), toggle = document.querySelector("#chartsToggle");
+  toggle.addEventListener("click", () => {
+    const hide = charts.classList.toggle("hidden");
+    toggle.textContent = hide ? "Show charts" : "Hide charts";
+    toggle.setAttribute("aria-expanded", !hide);
+  });
+
   addEventListener("resize", () => document.querySelectorAll(".chart").forEach(box => (box.style.transform = "")));
 })();

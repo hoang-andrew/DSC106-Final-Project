@@ -56,6 +56,7 @@
       <button id="zout" type="button" aria-label="Zoom out">−</button>
       <button id="zplace" type="button">Your place</button>
       <button id="zworld" type="button">World</button>
+      <button id="chartsToggle" type="button" aria-controls="charts" aria-expanded="true">Hide charts</button>
     </div>
   </div>
   <div class="graphic">
@@ -63,11 +64,11 @@
       <svg id="chart" role="img" aria-label="Map of the year each place first reaches the selected warming threshold"></svg>
     </div>
     <!-- the two charts, bottom left; both follow the year on the ruler -->
-    <div class="charts">
+    <div class="charts" id="charts">
       <figure class="chart">
         <figcaption id="tlTitle"></figcaption>
-        <svg id="timeline" role="img" aria-label="Share of the globe past the threshold by year, for each emissions path"></svg>
         <p id="tlReadout" class="readout"></p>
+        <svg id="timeline" role="img" aria-label="Share of the globe past the threshold by year, for each emissions path"></svg>
       </figure>
       <figure class="chart">
         <figcaption id="placeName"></figcaption>

@@ -178,7 +178,7 @@ input[type=range] { accent-color: var(--hot); }
 .zoombtns button { background: rgba(15, 23, 36, .85); min-width: calc(34px * var(--s)); font-size: calc(1em * var(--s)); padding: calc(4px * var(--s)) calc(12px * var(--s)); }
 
 /* the two charts: bottom left, side by side (stacked when the screen is narrower) */
-.charts { position: absolute; left: calc(16px * var(--s)); bottom: calc(16px * var(--s)); z-index: 2; display: flex; flex-wrap: wrap-reverse; align-items: flex-end;
+.charts { position: absolute; left: calc(16px * var(--s)); bottom: calc(16px * var(--s)); z-index: 2; display: flex; flex-wrap: wrap-reverse; align-items: stretch;
   gap: calc(10px * var(--s)); max-width: calc(100% - 434px); pointer-events: none; }
 .chart { margin: 0; width: calc(430px * var(--cs)); box-sizing: border-box; padding: calc(8px * var(--cs)) calc(10px * var(--cs)) calc(6px * var(--cs)); background: rgba(15, 23, 36, .9);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); pointer-events: auto; }
@@ -188,7 +188,8 @@ input[type=range] { accent-color: var(--hot); }
 .chart figcaption:hover::before, .chart.dragging figcaption::before { color: var(--hot); }
 .chart.dragging { box-shadow: 0 12px 36px rgba(0, 0, 0, .6); }
 .chart.dragging figcaption { cursor: grabbing; }
-.chart .readout { font-size: calc(.75rem * var(--cs)); color: var(--muted); line-height: 1.35; margin: 2px 0 0; min-height: 2.7em; }
+.chart .readout { font-size: calc(.75rem * var(--cs)); color: var(--muted); line-height: 1.35; margin: 2px 0 4px; }
+.charts.hidden { display: none; }
 .chart .readout strong { color: var(--fg); }
 .chart .pick { all: unset; cursor: pointer; border-radius: 4px; padding: 0 3px; opacity: .75; }
 .chart .pick:hover, .chart .pick.on { opacity: 1; }
@@ -205,6 +206,6 @@ input[type=range] { accent-color: var(--hot); }
   .story-step { min-height: 80vh; }
   .story-step .txt { opacity: .92; }
   .zoombtns .row { left: 12px; top: 12px; }
-  .charts { display: none; }   /* no room beside the story on a phone */
+  .charts, #chartsToggle { display: none; }   /* no room beside the story on a phone */
 }
 @media (max-width: 860px) { .yearrail, #yr, .story-step.timed::after { display: none; } }
