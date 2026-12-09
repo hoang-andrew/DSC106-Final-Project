@@ -68,7 +68,7 @@
       text: () => {
         const p60 = pct("ssp126", 1.5, 2060), p100 = pct("ssp126", 1.5, 2100);
         return `By 2100 it is ${b(p100 + "%")}. From 2060 on, the low-emissions map barely changes: ${b((p100 - p60) + " points")} in 40 years. ` +
-          `Cutting emissions doesn’t undo the warming already here, but it stops the spread.`;
+          `Cutting emissions doesn’t undo the warming already here, but it nearly stops the spread.`;
       },
     },
     high: {
@@ -140,7 +140,7 @@
         const deg = t => b(t + "°C");
         const loPart = lo == null ? `it hasn’t passed even the ${A.D.thresholds[0]}°C line under low emissions`
           : lo === hi ? `it ends up at the same line, ${deg(lo)}, under low emissions`
-          : `under low emissions it has passed only ${deg(lo)}`;
+          : `under low emissions it will have passed only ${deg(lo)}`;
         if (hi == null) return you + `${name} hasn’t passed even the ${A.D.thresholds[0]}°C line under any path we track.`;
         return you + `${name} will have passed ${deg(hi)} under high emissions; ${loPart}.` +
           (lo === hi ? `` : ` That gap is the choice still ahead of us.`);

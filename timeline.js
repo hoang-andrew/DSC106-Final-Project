@@ -51,6 +51,9 @@
     // end labels ride at the tip of each line with the value so far, and keep a minimum gap so they stay readable
     const lab = ids.map(id => ({ id, v: at(series[id], yf), y: y(at(series[id], yf)) })).sort((a, b) => a.y - b.y);
     for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 13);
+    // near 0% the labels would stack below the plot and off the chart: keep the lowest above the x-axis, push the rest up
+    lab[lab.length - 1].y = Math.min(lab[lab.length - 1].y, ih - 6);
+    for (let i = lab.length - 2; i >= 0; i--) lab[i].y = Math.min(lab[i].y, lab[i + 1].y - 13);
     const L = Object.fromEntries(lab.map(l => [l.id, l]));
     ends.attr("y", d => L[d].y + 4).text(d => `${A.SHORT[d]} ${L[d].v.toFixed(0)}%`);
     // the "paths look alike" band grows with the story; its label appears only once the year reaches the split
