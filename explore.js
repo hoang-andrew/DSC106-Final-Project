@@ -125,7 +125,6 @@
     kLater.attr("x", kx(year)).attr("width", KW - kx(year));
     kNow.attr("x1", kx(year)).attr("x2", kx(year));
     marker.attr("cx", pin.c + 0.5).attr("cy", nLat - 1 - pin.r + 0.5);
-    root.select("#exMapTitle").text(`Year each place passes ${thr}°C, ${A.SHORT[scn].toLowerCase()} emissions, as of ${year}`);
 
     const ser = Object.fromEntries(ids.map(id => [id, A.cum(id, thr)]));
     tpaths.attr("d", d => tline(ser[d].slice(0, year - FIRST + 1)))
