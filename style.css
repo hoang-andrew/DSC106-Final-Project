@@ -239,8 +239,9 @@ input[type=range] { accent-color: var(--hot); }
 .ex-coast { stroke-width: .8; stroke-opacity: .7; }
 .ex-border { stroke-width: .5; stroke-opacity: .45; }
 .ex-pin { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.ex-legend { position: absolute; right: 8px; bottom: 8px; width: 200px; padding: 6px 8px 5px; background: rgba(15, 23, 36, .88);
-  border: 1px solid var(--line); border-radius: 6px; pointer-events: none; font-size: .7rem; }
+.ex-legend { position: absolute; right: calc(16px * var(--s)); bottom: calc(16px * var(--s)); width: 200px; padding: 6px 8px 5px; background: rgba(15, 23, 36, .88);
+  border: 1px solid var(--line); border-radius: 6px; font-size: .7rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ex-legend.dragging { cursor: grabbing; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
 .ex-legend svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ex-legend .axis text { font-size: 10px; fill: var(--muted); }
 .ex-legend .axis line { stroke: var(--muted); }
@@ -253,7 +254,6 @@ input[type=range] { accent-color: var(--hot); }
 .ex-key strong { color: var(--fg); }
 .ex-key .ex-item { margin-right: 14px; white-space: nowrap; }
 .ex-key .ex-item:last-child { margin-right: 0; }
-.ex-never { color: var(--muted); }
 .ex-card .rowbg.sel { fill: rgba(255, 255, 255, .07); }
 
 /* phone layout: kept at the end so it overrides the desktop overlay rules above */
@@ -266,6 +266,6 @@ input[type=range] { accent-color: var(--hot); }
   .zoombtns .row { left: 12px; top: 12px; }
   .charts, #chartsToggle { display: none; }
   .ex-row { grid-template-columns: 1fr; }
-  .ex-legend { width: 140px; right: 4px; bottom: 4px; }   /* no room beside the story on a phone */
+  .ex-legend { width: 140px; }   /* no room beside the story on a phone */
 }
 @media (max-width: 860px) { .yearrail, #yr, .story-step.timed::after { display: none; } }

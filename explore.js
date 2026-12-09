@@ -53,6 +53,28 @@
   const kNow = ksvg.append("line").attr("class", "key-now").attr("y1", -3).attr("y2", 13);
   key.append("p").attr("class", "ex-legend-gray").html(`<i style="background:${NEVER}"></i>Not reached yet`);
 
+  let kdx = 0, kdy = 0, kdrag = null;
+  const moveKey = (x, y) => {
+    const box = key.node().getBoundingClientRect(), area = canvas.parentNode.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(key.node()).right), left = box.left - kdx, top = box.top - kdy;
+    kdx = Math.min(Math.max(x, area.left + gap - left), area.right - gap - left - box.width);
+    kdy = Math.min(Math.max(y, area.top + gap - top), area.bottom - gap - top - box.height);
+    key.style("transform", kdx || kdy ? `translate(${kdx}px, ${kdy}px)` : null);
+  };
+  key.attr("title", "Drag to move. Double-click to put it back.")
+    .on("pointerdown", ev => {
+      if (ev.button) return;
+      kdrag = { x: ev.clientX - kdx, y: ev.clientY - kdy };
+      key.node().setPointerCapture(ev.pointerId);
+      key.classed("dragging", true);
+      ev.preventDefault();
+    })
+    .on("pointermove", ev => { if (kdrag) moveKey(ev.clientX - kdrag.x, ev.clientY - kdrag.y); })
+    .on("pointerup pointercancel", () => { kdrag = null; key.classed("dragging", false); })
+    .on("click mousemove", ev => ev.stopPropagation())
+    .on("dblclick", () => moveKey(0, 0));
+  addEventListener("resize", () => { kdx = kdy = 0; key.style("transform", null); });
+
   const cellAt = ev => {
     const b = canvas.getBoundingClientRect();
     const c = Math.min(nLon - 1, Math.max(0, Math.floor((ev.clientX - b.left) / b.width * nLon)));
@@ -68,7 +90,7 @@
     })
     .on("mouseleave", () => hoverTxt.text("Hover to see a place's year. Click to pick it."));
 
-  const TW = 420, TH = 190, tm = { top: 10, right: 12, bottom: 24, left: 36 };
+  const TW = 420, TH = 190, tm = { top: 10, right: 14, bottom: 24, left: 42 };
   const tx = d3.scaleLinear().domain([FIRST, LAST]).range([0, TW - tm.left - tm.right]);
   const ty = d3.scaleLinear().domain([0, 100]).range([TH - tm.top - tm.bottom, 0]);
   const tsvg = root.select("#exTimeline").attr("viewBox", `0 0 ${TW} ${TH}`);
@@ -83,12 +105,11 @@
   const tdots = tg.selectAll("circle").data(ids).join("circle").attr("r", 3.5)
     .attr("fill", d => A.COLOR[d]).attr("stroke", "var(--bg)").attr("pointer-events", "none");
 
-  const PW = 420, PH = 190, pm = { top: 10, right: 60, bottom: 24, left: 42 };
+  const PW = 420, PH = 190, pm = { top: 10, right: 14, bottom: 24, left: 42 };
   const px = d3.scaleLinear().domain([FIRST, LAST]).range([0, PW - pm.left - pm.right]);
   const prow = d3.scaleBand().domain(D.thresholds).range([0, PH - pm.top - pm.bottom]).padding(0.2);
   const psvg = root.select("#exPlace").attr("viewBox", `0 0 ${PW} ${PH}`);
   const pg = psvg.append("g").attr("transform", `translate(${pm.left},${pm.top})`);
-  const GUT = px.range()[1] + 30;
   pg.selectAll("rect.rowbg").data(D.thresholds).join("rect").attr("class", "rowbg").attr("x", -pm.left + 4)
     .attr("width", PW - 8).attr("y", t => prow(t) - 2).attr("height", prow.bandwidth() + 4)
     .style("cursor", "pointer").on("click", (ev, t) => set({ thr: t }));
@@ -99,7 +120,6 @@
     .call(ax => ax.select(".domain").remove()).attr("pointer-events", "none");
   pg.append("g").attr("class", "axis").attr("transform", `translate(0,${prow.range()[1]})`)
     .call(d3.axisBottom(px).ticks(5).tickFormat(d3.format("d")));
-  pg.append("text").attr("class", "label").attr("x", GUT).attr("y", -1).attr("text-anchor", "middle").text("Never");
   const pcur = pg.append("line").attr("class", "cursor").attr("y1", 0).attr("y2", prow.range()[1]).attr("pointer-events", "none");
   const dy = i => (i - 1) * 5;
 
@@ -140,13 +160,16 @@
     pg.selectAll("rect.rowbg").classed("sel", t => t === thr);
     pcur.attr("x1", px(year)).attr("x2", px(year));
     const pts = [];
-    D.thresholds.forEach(t => ids.forEach((id, i) => pts.push({ t, id, i, v: A.placeCross(id, t, pin.r, pin.c) })));
+    D.thresholds.forEach(t => ids.forEach((id, i) => {
+      const v = A.placeCross(id, t, pin.r, pin.c);
+      if (v != null) pts.push({ t, id, i, v });
+    }));
     pg.selectAll("circle.pt").data(pts, d => d.t + d.id).join("circle").attr("class", "pt").attr("r", 3.5)
       .attr("pointer-events", "none")
-      .attr("cx", d => d.v == null ? GUT + dy(d.i) * 1.4 : px(Math.max(FIRST, d.v)))
+      .attr("cx", d => px(Math.max(FIRST, d.v)))
       .attr("cy", d => prow(d.t) + prow.bandwidth() / 2 + dy(d.i))
-      .attr("fill", d => d.v == null ? "var(--bg)" : A.COLOR[d.id]).attr("stroke", d => A.COLOR[d.id]).attr("stroke-width", 1.5)
-      .style("opacity", d => (d.v == null ? year >= LAST : d.v <= year) ? 1 : 0);
+      .attr("fill", d => A.COLOR[d.id]).attr("stroke", d => A.COLOR[d.id]).attr("stroke-width", 1.5)
+      .style("opacity", d => d.v <= year ? 1 : 0);
   }
 
   A.on((s, keys) => {

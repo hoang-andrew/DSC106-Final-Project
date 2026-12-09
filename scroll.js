@@ -322,6 +322,7 @@
     if (!storyRaf) { storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide); }
   }
 
+  const lastStep = document.querySelector('.story-step[data-step="explore"]'), outro = document.querySelector("main");
   let introGesture = false;
   addEventListener("wheel", ev => {
     if (ev.ctrlKey || ev.metaKey || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
@@ -329,7 +330,15 @@
     lastWheel = now;
     if (gap >= 200) introGesture = false;              // a pause ends a gesture
     const s = introStops(), storyTop = s[s.length - 1], y = scrollY, down = ev.deltaY > 0;
+    const outroTop = Math.round(docTop(outro)), lastAt = Math.round(docTop(lastStep) - OFFSET * innerHeight);
+    if (down ? y >= outroTop - 2 : y > outroTop + 2) return;   // takeaway and below: normal scrolling
     ev.preventDefault();
+    if (down ? y >= lastAt - 2 : y > lastAt + 2) {
+      // between the last story box and the takeaway: one wheel move glides all the way, like the intro pages
+      if (anim || storyRaf || now < quietUntil || (introGesture && gap < 200)) return;
+      introGesture = true;
+      return glideTo(down ? outroTop : lastAt, 600);
+    }
     if (down ? y >= storyTop - 2 : y > storyTop + 2) {
       // story and below. The rest of a spin that just snapped onto the story start doesn't carry on into it.
       if (anim || introGesture) return;
