@@ -63,6 +63,7 @@ svg text.note-txt { fill: var(--muted); font-size: 12px; font-style: italic; }
 #note summary { cursor: pointer; color: var(--fg); }
 #note li { margin-bottom: 4px; }
 iframe { max-width: 100%; border: 0; }
+.video { display: block; width: 100%; max-width: 720px; aspect-ratio: 16 / 9; height: auto; margin: 8px 0 6px; border-radius: 8px; background: #000; }
 a { color: inherit; }
 
 /* country borders on the map */
