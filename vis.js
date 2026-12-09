@@ -213,8 +213,30 @@
   };
   syncYear(A.state);
 
+  const key = d3.select("#legend"), KW = 220;
+  const keyTitle = key.append("p").attr("class", "key-title");
+  const kx = d3.scaleLinear().domain([FIRST, LAST]).range([0, KW]);
+  const keySvg = key.append("svg").attr("viewBox", `-14 -3 ${KW + 28} 32`);
+  keySvg.append("defs").append("linearGradient").attr("id", "keygrad")
+    .selectAll("stop").data(d3.range(0, 1.01, 0.1)).join("stop")
+    .attr("offset", t => t).attr("stop-color", t => ramp(FIRST + 1 + t * (LAST - FIRST - 1)));
+  keySvg.append("rect").attr("width", KW).attr("height", 10).attr("fill", "url(#keygrad)");
+  const keyLater = keySvg.append("rect").attr("height", 10).attr("fill", NEVER);
+  keySvg.append("g").attr("class", "axis").attr("transform", "translate(0,10)")
+    .call(d3.axisBottom(kx).tickValues([2000, 2025, 2050, 2075, 2100]).tickFormat(d3.format("d")).tickSize(3))
+    .call(ax => ax.select(".domain").remove());
+  const keyNow = keySvg.append("line").attr("class", "key-now").attr("y1", -3).attr("y2", 13);
+  key.append("p").attr("class", "key-gray").html(`<i style="background:${NEVER}"></i>Not reached yet, or never by 2100`);
+  const drawKey = ({ scn, thr, year }) => {
+    keyTitle.text(`Year each place passed ${thr}°C, ${A.SHORT[scn].toLowerCase()} emissions`);
+    keyLater.attr("x", kx(year)).attr("width", KW - kx(year));
+    keyNow.attr("x1", kx(year)).attr("x2", kx(year));
+  };
+  drawKey(A.state);
+
   A.on((st, keys) => {
     syncYear(st);
+    drawKey(st);
     if (keys.some(k => k !== "pin" && k !== "pinName" && k !== "focus")) update(); else drawPin();
     // re-frame when the story changes focus, or when a city / "my location" is picked
     // (clicking a cell leaves pinName null, so the view stays where the person is already looking)
