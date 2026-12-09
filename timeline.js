@@ -1,5 +1,6 @@
 // Chart 1 (bottom-left panel): how much of the globe has crossed the threshold, by year, for each emissions path.
 // Display only: the story scroll moves the cursor, together with the map and the year ruler.
+// The chart is drawn only up to the current year, so it develops as the story scrolls (nothing from later years is shown).
 // Click a line's end label to show that path on the map.
 (function () {
   const A = APP, { FIRST, LAST } = A, D = A.D;
@@ -21,7 +22,11 @@
 
   const ids = D.scenarios.map(s => s.id);
   const line = d3.line().x((d, i) => x(FIRST + i)).y(d => y(d));
-  const paths = g.selectAll("path.ln").data(ids).join("path").attr("class", "ln")
+  // lines are clipped at the current year: the width of this rect is set in moveCursor
+  const clipW = svg.append("defs").append("clipPath").attr("id", "tl-clip").append("rect")
+    .attr("x", 0).attr("y", -4).attr("height", ih + 8).attr("width", 0);
+  const lineG = g.append("g").attr("clip-path", "url(#tl-clip)");
+  const paths = lineG.selectAll("path.ln").data(ids).join("path").attr("class", "ln")
     .attr("fill", "none").attr("stroke", d => A.COLOR[d]).attr("stroke-linejoin", "round");
   const ends = g.selectAll("text.end").data(ids).join("text").attr("class", "end")
     .attr("x", iw + 6).attr("fill", d => A.COLOR[d]).style("cursor", "pointer")
@@ -33,7 +38,7 @@
   const cDots = cg.selectAll("circle").data(ids).join("circle").attr("r", 3.5)
     .attr("fill", d => A.COLOR[d]).attr("stroke", "var(--bg)").attr("stroke-width", 1.2);
 
-  let series = {}, lastFloat = A.state.year;
+  let series = {}, lastFloat = A.state.year, div = null;
   const at = (s, yf) => {                     // series value at a fractional year
     const i = Math.max(0, Math.min(LAST - FIRST, yf - FIRST)), a = Math.floor(i), b = Math.min(LAST - FIRST, a + 1);
     return s[a] + (s[b] - s[a]) * (i - a);
@@ -42,6 +47,15 @@
     yf = Math.max(FIRST, Math.min(LAST, yf));
     cLine.attr("x1", x(yf)).attr("x2", x(yf));
     cDots.attr("cx", x(yf)).attr("cy", d => y(at(series[d], yf)));
+    clipW.attr("width", x(yf));                                   // reveal the lines only up to now
+    // end labels ride at the tip of each line with the value so far, and keep a minimum gap so they stay readable
+    const lab = ids.map(id => ({ id, v: at(series[id], yf), y: y(at(series[id], yf)) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 13);
+    const L = Object.fromEntries(lab.map(l => [l.id, l]));
+    ends.attr("y", d => L[d].y + 4).text(d => `${A.SHORT[d]} ${L[d].v.toFixed(0)}%`);
+    // the "paths look alike" band grows with the story; its label appears only once the year reaches the split
+    band.style("display", div ? null : "none").attr("x", 0).attr("width", div ? x(Math.min(div, yf)) : 0);
+    bandTxt.style("display", div && div - FIRST > 12 && yf >= div ? null : "none");
   }
 
   function render() {
@@ -50,24 +64,17 @@
     paths.attr("d", d => line(series[d]))
       .attr("stroke-width", d => d === scn ? 2.5 : 1.5).attr("opacity", d => d === scn ? 1 : 0.6);
 
-    // end labels with a minimum gap so close lines stay readable
-    const lab = ids.map(id => ({ id, y: y(series[id][LAST - FIRST]) })).sort((a, b) => a.y - b.y);
-    for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 13);
-    const ly = Object.fromEntries(lab.map(l => [l.id, l.y]));
-    ends.attr("y", d => ly[d] + 4).attr("font-weight", d => d === scn ? 700 : 400)
-      .text(d => `${A.SHORT[d]} ${series[d][LAST - FIRST].toFixed(0)}%`);
+    ends.attr("font-weight", d => d === scn ? 700 : 400);
 
     // first year the spread between scenarios exceeds 5 percentage points
     // (year after the LAST year where the spread is still <= 5 points, so early noise can't end the band)
-    let div = null;
+    div = null;
     for (let i = LAST - FIRST; i >= 0; i--) {
       const v = ids.map(id => series[id][i]);
       if (d3.max(v) - d3.min(v) <= 5) { div = i === LAST - FIRST ? null : FIRST + i + 1; break; }
       if (i === 0) div = FIRST;
     }
-    band.style("display", div ? null : "none").attr("x", 0).attr("width", div ? x(div) : 0);
-    bandTxt.style("display", div && div - FIRST > 12 ? null : "none").attr("x", 4)
-      .text(div ? `Paths look alike until ~${div}` : "");
+    bandTxt.attr("x", 4).text(div ? `Paths look alike until ~${div}` : "");
 
     moveCursor(Math.abs(lastFloat - year) <= 0.5 ? lastFloat : year);
     d3.select("#tlTitle").text(`How much of the globe has passed ${thr}°C, by emissions path`);

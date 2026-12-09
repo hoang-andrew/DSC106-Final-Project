@@ -59,8 +59,17 @@
       },
     },
     low: {
-      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2060, year: 2100,
-      text: () => `Now follow the low-emissions path on to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
+      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2060, year: 2080,
+      text: () => `Now follow the low-emissions path. If the world cuts emissions fast, the spread slows right away: by 2080, ` +
+        `${b(pct("ssp126", 1.5, 2080) + "%")} of the globe is past 1.5°C, up from ${b(pct("ssp126", 1.5, 2060) + "%")} in 2060.`,
+    },
+    plateau: {
+      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2080, year: 2100,
+      text: () => {
+        const p60 = pct("ssp126", 1.5, 2060), p100 = pct("ssp126", 1.5, 2100);
+        return `By 2100 it is ${b(p100 + "%")}. From 2060 on, the low-emissions map barely changes: ${b((p100 - p60) + " points")} in 40 years. ` +
+          `Cutting emissions doesn’t undo the warming already here, but it stops the spread.`;
+      },
     },
     high: {
       view: "map", focus: "world", scn: "ssp585", thr: 1.5, year: 2100,
@@ -118,6 +127,23 @@
         s += `The next line is ${b(next + "°C")}. Under high emissions, ${name} crosses it in ${b(nextHi)}${ageClause(nextHi, false)}. `;
         s += lowSentence(nextLo, nextHi);
         return s;
+      },
+    },
+    life: {
+      view: "map", scn: "ssp585", thr: 1.5, year: 2100,   // untimed: on desktop the year stays at 2100 (the end of the ruler)
+      text: () => {
+        const { r, c } = A.state.pin, name = placeName(), a = age(2100);
+        // the highest line our data tracks that this place has passed by 2100 under a path (null: it hasn't passed even the lowest)
+        const top = sc => d3.max(A.D.thresholds.filter(t => A.placeCross(sc, t, r, c) != null));
+        const hi = top("ssp585"), lo = top("ssp126");
+        const you = a != null && a >= 0 && a <= 105 ? `In 2100 you’ll be ${b(a)}. ` : `By 2100, `;
+        const deg = t => b(t + "°C");
+        const loPart = lo == null ? `it hasn’t passed even the ${A.D.thresholds[0]}°C line under low emissions`
+          : lo === hi ? `it ends up at the same line, ${deg(lo)}, under low emissions`
+          : `under low emissions it has passed only ${deg(lo)}`;
+        if (hi == null) return you + `${name} hasn’t passed even the ${A.D.thresholds[0]}°C line under any path we track.`;
+        return you + `${name} will have passed ${deg(hi)} under high emissions; ${loPart}.` +
+          (lo === hi ? `` : ` That gap is the choice still ahead of us.`);
       },
     },
     explore: {
@@ -273,7 +299,7 @@
     const origin = docTop(yearRuler) - OFFSET * innerHeight;      // scroll position where 2000 sits on the line
     const end = origin + (LAST - FIRST) * PX_PER_YEAR;
     let t = storyTarget;
-    if (notches > 0 ? t >= end - 0.5 : t > end + 0.5)             // after 2100: the last three boxes
+    if (notches > 0 ? t >= end - 0.5 : t > end + 0.5)             // after 2100: the last boxes
       t = notches > 0 ? t + notches * 100 * STORY_WHEEL : Math.max(end, t + notches * 100 * STORY_WHEEL);
     else t = Math.min(end, t + notches * YEARS_PER_NOTCH * PX_PER_YEAR);   // on the ruler (stops at 2100 first)
     const max = document.documentElement.scrollHeight - innerHeight;
