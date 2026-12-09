@@ -165,7 +165,7 @@
     },
     explore: {
       view: null,
-      text: () => `Click anywhere on the map to pin a new place, or scroll back to the top to pick another city. Drag to pan, and use the + and − buttons (or Ctrl and scroll) to zoom.`,
+      text: () => `Click anywhere on the map to pin a new place and see its story, or scroll back to the top to pick another city. Drag to pan, and use the + and − buttons (or Ctrl and scroll) to zoom.`,
     },
   };
 
