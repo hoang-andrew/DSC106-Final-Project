@@ -108,6 +108,41 @@
       A table of numbers would hide that overlap-then-split shape.</p>
   </section>
 
+  <section id="explore" class="explore">
+    <h2>Try it yourself</h2>
+    <p class="aside">Pick a warming line and an emissions path, then drag the year or press play. Click the map to check any place.</p>
+    <div class="ex-controls">
+      <div class="ex-group"><span>Warming</span><div class="ex-seg ex-thr" role="group" aria-label="Warming threshold"></div></div>
+      <div class="ex-group"><span>Emissions</span><div class="ex-seg ex-scn" role="group" aria-label="Emissions path"></div></div>
+      <div class="ex-group ex-yr">
+        <label for="exYear">Year</label>
+        <input id="exYear" type="range" step="1">
+        <output id="exYearOut"></output>
+        <button id="exPlay" type="button">▶ Play</button>
+      </div>
+    </div>
+    <figure class="ex-card ex-mapcard">
+      <figcaption id="exMapTitle"></figcaption>
+      <div class="ex-map">
+        <canvas id="exMap" aria-label="Map of the year each place passes the chosen warming line"></canvas>
+        <svg id="exMapLines" aria-hidden="true"></svg>
+      </div>
+      <p id="exHover" class="ex-hover">Hover to see a place's year. Click to pick it.</p>
+    </figure>
+    <div class="ex-row">
+      <figure class="ex-card">
+        <figcaption id="exTlTitle"></figcaption>
+        <p id="exTlKey" class="ex-key"></p>
+        <svg id="exTimeline" role="img" aria-label="Share of the globe past the chosen line by year, for each emissions path"></svg>
+      </figure>
+      <figure class="ex-card">
+        <figcaption id="exPlaceTitle"></figcaption>
+        <p class="ex-key"><span style="color:#56B4E9">●</span> Low &nbsp; <span style="color:#CC79A7">●</span> Middle &nbsp; <span style="color:#D55E00">●</span> High &nbsp; <span class="ex-never">○</span> Never by 2100</p>
+        <svg id="exPlace" role="img" aria-label="Year the chosen place passes each warming line, for each emissions path"></svg>
+      </figure>
+    </div>
+  </section>
+
   <section class="block" id="video">
     <h2>Demo video</h2>
     <!-- TODO(team): replace VIDEO_ID with the public YouTube id, then delete this comment and the fallback line.
@@ -146,5 +181,6 @@
 <script src="place.js"></script>
 <script src="scroll.js"></script>
 <script src="drag.js"></script>
+<script src="explore.js"></script>
 </body>
 </html>
