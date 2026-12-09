@@ -6,7 +6,8 @@
 body { margin: 0; padding: 0 20px 40px; background: var(--bg); color: var(--fg);
        font: 15px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 html { scroll-behavior: smooth; }
-main { max-width: 980px; margin: 0 auto; }
+main { position: relative; z-index: 5; max-width: 980px; margin: 0 auto; padding: 48px 0 80px; min-height: 100vh; box-sizing: border-box;
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -100vmax); }
 #scrolly { margin: 0 -20px; position: relative; }
 
 /* controls shared by all three views */
@@ -50,7 +51,7 @@ svg text.note-txt { fill: var(--muted); font-size: 12px; font-style: italic; }
 #chart .zoomable { cursor: grab; }
 #chart .zoomable:active { cursor: grabbing; }
 
-.takeaway { margin-top: 40px; padding: 18px 22px; background: var(--accent); border-left: 4px solid var(--hot); border-radius: 0; }
+.takeaway { margin-top: 0; padding: 18px 22px; background: var(--accent); border-left: 4px solid var(--hot); border-radius: 0; }
 .takeaway h2 { margin-top: 0; font-family: var(--serif); font-size: 1.5rem; font-weight: 600; }
 .takeaway .why { color: var(--muted); font-size: .9rem; margin-bottom: 0; }
 #note { color: var(--muted); font-size: .85rem; margin-top: 32px; }

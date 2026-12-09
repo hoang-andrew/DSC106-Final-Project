@@ -431,18 +431,15 @@
     let s = SPLIT15 == null
       ? `Through ${LAST} the low, middle and high paths stay within a few points of each other at 1.5°C. `
       : `Until the ${era(SPLIT15 - 1)} the low, middle and high paths are nearly indistinguishable. After that they fan out: `;
-    s += `by ${LAST}, 2°C reaches ${p("ssp585", 2)}% of the globe under high emissions but only ${p("ssp126", 2)}% under low.`;
+    s += `by ${LAST}, 1.5°C reaches ${p("ssp585", 1.5)}% of the globe under high emissions but only ${p("ssp126", 1.5)}% under low.`;
 
-    const h15 = sd("ssp585", 1.5), l15 = sd("ssp126", 1.5), h2 = sd("ssp585", 2), l2 = sd("ssp126", 2);
+    const h15 = sd("ssp585", 1.5), l15 = sd("ssp126", 1.5);
     if (h15 != null && l15 != null) {
-      const gap = Math.abs(l15 - h15);
-      s += gap === 0 ? ` San Diego crosses 1.5°C in ${h15} under both high and low emissions`
-        : ` San Diego’s 1.5°C date moves by ${gap <= 10 ? "only about " : ""}${gap} year${gap === 1 ? "" : "s"} between paths (${h15} to ${l15})`;
-      if (h2 == null) s += `, and it doesn’t reach 2°C by ${LAST} under any path.`;
-      else if (l2 == null) s += `, yet its 2°C date is ${h2} under high emissions and does not exist at all under low.`;
-      else s += `, while its 2°C date is ${h2} under high emissions and ${l2} under low.`;
+      const gap = l15 - h15;
+      s += gap <= 0 ? ` San Diego crosses 1.5°C in ${h15} no matter which path we take.`
+        : ` San Diego crosses 1.5°C in ${h15} under high emissions and ${l15} under low, so cutting emissions buys it ${gap} year${gap === 1 ? "" : "s"}.`;
     } else if (h15 != null) {
-      s += ` San Diego crosses 1.5°C in ${h15} under high emissions but never under low.`;
+      s += ` San Diego crosses 1.5°C in ${h15} under high emissions and never under low.`;
     }
     d3.select("#takeawayText").text(s);
     d3.select("#takeawaySplit").text(SPLIT15 == null ? `${LAST}` : `about ${SPLIT15}`);
