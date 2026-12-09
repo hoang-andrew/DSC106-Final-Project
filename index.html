@@ -12,73 +12,78 @@
 <body>
 <header class="intro">
   <svg id="stripes" aria-hidden="true"></svg>
-  <div class="intro-inner">
-    <h1>Nobody lives at the global average</h1>
-    <form class="you" id="you" onsubmit="return false">
-      <p class="madlib">
-        <label for="birth">I was born in</label>
-        <input id="birth" type="number" inputmode="numeric" min="1930" max="2025" placeholder="year" aria-describedby="birthMsg">
-        <br>
-        <label for="city">and I live near</label>
-        <select id="city"></select>
-      </p>
-      <button id="locate" class="linkish" type="button">Use my location</button>
-      <p id="birthMsg" class="msg" aria-live="polite"></p>
-      <p id="locMsg" class="msg" aria-live="polite"></p>
-    </form>
-    <p id="reveal" class="reveal" aria-live="polite"></p>
-    <p class="lede">Headlines say the world is heading for “1.5°C of warming.” That is one number for the whole planet.
-      When does <em>your</em> place cross that line, and does it matter which future we pick?</p>
-    <a class="start" href="#scrolly">Scroll to see what that means ↓</a>
-  </div>
-  <p class="stripes-key">Each stripe is a year from 2000 to 2100, colored by how much of the globe has passed 1.5°C under high emissions.</p>
+
+  <!-- PAGE 1: headline + hook -->
+  <section class="intro-page" id="top">
+    <div class="intro-inner">
+      <h1>Nobody lives at the global average</h1>
+      <p class="lede">Headlines say the world is heading for “1.5°C of warming.” That is one number for the whole planet.
+        When does <em>your</em> place cross that line, and does it matter which future we pick?</p>
+      <div class="below">
+        <p class="byline">By Andrew Hoang, Xuan Yin, Thomas Cung</p>
+        <a class="next" href="#about">Find out for your place ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 2: birth year + city -->
+  <section class="intro-page" id="about">
+    <div class="intro-inner">
+      <form class="you" id="you" onsubmit="return false">
+        <p class="madlib">
+          <label for="birth">I was born in</label>
+          <input id="birth" type="number" inputmode="numeric" min="1930" max="2025" placeholder="year" aria-describedby="birthMsg">
+          <br>
+          <label for="city">and I live near</label>
+          <select id="city"></select>
+        </p>
+        <button id="locate" class="linkish" type="button">Use my location</button>
+        <p id="birthMsg" class="msg" aria-live="polite"></p>
+        <p id="locMsg" class="msg" aria-live="polite"></p>
+      </form>
+      <p id="reveal" class="reveal" aria-live="polite"></p>
+      <a class="start" href="#scrolly">Scroll to see what that means ↓</a>
+    </div>
+  </section>
+  <!-- <p class="stripes-key">Each stripe is a year from 2000 to 2100, colored by how much of the globe has passed 1.5°C under high emissions.</p> -->
 </header>
 
 <section id="scrolly">
+  <!-- map buttons, top right; kept outside the map so they stay above the story boxes scrolling under them -->
+  <div class="zoombtns">
+    <div class="row" role="group" aria-label="Map zoom">
+      <button id="zin" type="button" aria-label="Zoom in">+</button>
+      <button id="zout" type="button" aria-label="Zoom out">−</button>
+      <button id="zplace" type="button">Your place</button>
+      <button id="zworld" type="button">World</button>
+    </div>
+  </div>
   <div class="graphic">
-    <div class="controls" role="group" aria-label="Controls for all three views">
-      <label>Threshold <input id="thr" type="range" min="0" max="4" step="1" value="1"><output id="thrOut"></output></label>
-      <label>Emissions <select id="scn"></select></label>
+    <div id="wrap">
+      <svg id="chart" role="img" aria-label="Map of the year each place first reaches the selected warming threshold"></svg>
     </div>
-    <div class="tabs" role="tablist" aria-label="Choose a view">
-      <button type="button" role="tab" data-view="timeline" aria-selected="true">The globe over time</button>
-      <button type="button" role="tab" data-view="map" aria-selected="false">The map</button>
-      <button type="button" role="tab" data-view="place" aria-selected="false">Your place</button>
+    <!-- the two charts, bottom left; both follow the year on the ruler -->
+    <div class="charts">
+      <figure class="chart">
+        <figcaption id="tlTitle"></figcaption>
+        <svg id="timeline" role="img" aria-label="Share of the globe past the threshold by year, for each emissions path"></svg>
+        <p id="tlReadout" class="readout"></p>
+      </figure>
+      <figure class="chart">
+        <figcaption id="placeName"></figcaption>
+        <svg id="place" role="img" aria-label="Year the pinned place crosses each threshold, for each emissions path"></svg>
+        <p id="placeReadout" class="readout"></p>
+      </figure>
     </div>
-
-    <div class="panel on" data-view="timeline">
-      <h2 id="tlTitle"></h2>
-      <svg id="timeline" role="img" aria-label="Line chart of the share of the globe's area that has passed the selected warming threshold, by year, for three emissions paths"></svg>
-      <p id="tlReadout" class="readout"></p>
-    </div>
-
-    <div class="panel" data-view="map">
-      <div class="maphead">
-        <h3 id="title"></h3>
-        <p id="sub"></p>
-      </div>
-      <div class="maptools"><button id="reset" type="button">Reset map</button><label class="aside"><input type="checkbox" id="bordersToggle" checked> Borders</label><span class="aside">Click any cell to pin it.</span></div>
-      <div id="wrap">
-        <svg id="chart" role="img" aria-label="Map of the year each place first reaches the selected warming threshold"></svg>
-        <div id="tip"></div>
-      </div>
-    </div>
-
-    <div class="panel" data-view="place">
-      <h2 id="placeName"></h2>
-      <p class="aside"><button id="sdBtn" type="button">Back to San Diego</button> Each row is a threshold; click a row to select it. Dots are the place’s crossing year, one per path.</p>
-      <svg id="place" role="img" aria-label="Dot plot of the year the pinned place crosses each warming threshold under each emissions path"></svg>
-      <p id="placeReadout" class="readout"></p>
-    </div>
+    <div class="yearrail" aria-hidden="true"></div>
   </div>
 
   <div class="steps">
-    <aside class="vtime" aria-label="Timeline: the year shown on every view">
-      <button id="play" type="button">▶ Play</button>
-      <output id="yrOut" aria-live="off"></output>
-      <svg id="timebar"></svg>
-    </aside>
-    <div class="story">
+    <!-- year ruler; the "now" line sits on the current year's tick (vis.js moves it) -->
+    <div id="yr" aria-hidden="true">
+      <div class="fillclip"><div class="fillstick"></div></div>   <!-- orange fill above the line (CSS only) -->
+      <div class="nowline"><output id="yrOut"></output></div>
+    </div>
     <div class="story-step" data-step="and"><p class="beat"><span>AND</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="surprise"><p class="beat"><span>SURPRISE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="but"><p class="beat"><span>BUT</span></p><p class="txt"></p></div>
@@ -86,8 +91,8 @@
     <div class="story-step" data-step="high"><p class="txt"></p></div>
     <div class="story-step" data-step="place"><p class="beat"><span>THEREFORE</span></p><p class="txt"></p></div>
     <div class="story-step" data-step="explore"><p class="beat"><span>YOUR TURN</span></p><p class="txt"></p></div>
-    </div>
   </div>
+
 </section>
 
 <main>
@@ -112,7 +117,7 @@
     <ul>
       <li><strong>Data:</strong> CMIP6 monthly near-surface air temperature (<code>tas</code>, table Amon) from one model (GFDL-ESM4, run r1i1p1f1): historical plus SSP1-2.6 (low), SSP2-4.5 (middle) and SSP5-8.5 (high), from the public Google Cloud CMIP6 catalog.</li>
       <li><strong>Warming</strong> is the change vs the 1850-1900 average of the same grid cell, averaged to years, then smoothed with a 10-year centered average so one hot year cannot count as a crossing (the last few years use shorter windows).</li>
-      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Dark blue = not yet, at the year the timeline is set to.</li>
+      <li><strong>Crossing year:</strong> the first year the smoothed warming reaches the threshold. Purple = already there in 2000. Gray = never by 2100. Dark blue = not yet, at the year you scrubbed to.</li>
       <li><strong>Timeline:</strong> the share of the globe’s area (cos-latitude weighted) whose crossing year is at or before each year.</li>
       <li><strong>Pinned place:</strong> the median crossing year of the 3×3 cells (about 3° × 3°) around the pin, because single cells are noisy. The San Diego cell’s center is just offshore, so this is a coastal-ocean estimate; land inland warms faster.</li>
       <li><strong>Your birth year and location</strong> never leave your browser. Location is rounded to the 1° grid cell it falls in.</li>
@@ -122,6 +127,9 @@
     <p class="aside">Hold Ctrl (or ⌘) and scroll, or pinch, to zoom the map. Drag to pan (it loops sideways), double-click to zoom in.</p>
   </details>
 </main>
+
+<!-- tooltip lives at the page level so it can sit above the story boxes and year rail -->
+<div id="tip" role="tooltip"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/scrollama@3.2.0/build/scrollama.min.js"></script>
@@ -133,7 +141,6 @@
 <script src="vis.js"></script>
 <script src="timeline.js"></script>
 <script src="place.js"></script>
-<script src="timebar.js"></script>
 <script src="scroll.js"></script>
 </body>
 </html>

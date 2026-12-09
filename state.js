@@ -71,7 +71,13 @@ window.APP = (function () {
   };
   const subs = [];
   const on = fn => subs.push(fn);
-  const set = patch => { Object.assign(state, patch); subs.forEach(f => f(state, Object.keys(patch))); };
+  const set = patch => {
+    // the year always stays within FIRST..LAST (the data and every chart index by year - FIRST)
+    if (patch.year != null) patch = { ...patch, year: Math.max(FIRST, Math.min(LAST, Math.round(patch.year))) };
+    Object.assign(state, patch);
+    // one view failing must not stop the others (map, ruler, charts) from updating
+    subs.forEach(f => { try { f(state, Object.keys(patch)); } catch (err) { console.error(err); } });
+  };
 
   // Okabe-Ito picks (colour-blind safe), deliberately away from the map's yellow-red ramp
   const COLOR = { ssp126: "#56B4E9", ssp245: "#CC79A7", ssp585: "#D55E00" };

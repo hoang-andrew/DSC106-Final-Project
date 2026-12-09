@@ -1,6 +1,5 @@
 (function () {
   const A = APP, { FIRST, LAST, STEP } = A;
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const cellOf = (lat, lon) => ({
     r: Math.min(A.nLat - 1, Math.floor((lat + 90) / STEP)),
@@ -17,27 +16,16 @@
     ["Manila", 14.6, 120.98], ["Ho Chi Minh City", 10.82, 106.63], ["Jakarta", -6.2, 106.85], ["Sydney", -33.87, 151.21],
   ];
 
+  const EXACT = A.D.firstYear < FIRST;   // true once the data export keeps real crossing years before 2000
   let birth = null;
   const panels = d3.selectAll(".panel");
   const tabs = d3.selectAll(".tabs button");
   function showView(v) {
+    if (!panels.nodes().some(p => p.dataset.view === v)) v = "map";   // timeline/place views are commented out
     panels.classed("on", function () { return this.dataset.view === v; });
     tabs.attr("aria-selected", function () { return String(this.dataset.view === v); });
   }
   tabs.on("click", function () { showView(this.dataset.view); });
-  let tween = null;
-  const stopTween = () => { if (tween) { tween.stop(); tween = null; } };
-  function playYears(from, to) {
-    stopTween();
-    if (reduceMotion) return A.set({ year: to });
-    A.set({ year: from });
-    tween = d3.timer(el => {
-      const t = Math.min(1, el / 2600);
-      const y = Math.round(from + (to - from) * d3.easeCubicInOut(t));
-      if (y !== A.state.year) A.set({ year: y });
-      if (t === 1) stopTween();
-    });
-  }
   const pct = (s, t, y) => Math.round(A.cum(s, t)[y - FIRST]);
   const age = y => (birth ? y - birth : null);
   const isSD = () => A.state.pin.r === A.SD.r && A.state.pin.c === A.SD.c;
@@ -47,19 +35,22 @@
 
   const STEPS = {
     and: {
-      view: "timeline", scn: "ssp585", thr: 1.5, year: 2025,
-      text: () => `Every emissions path warms the planet. In 2025, the low, middle and high paths have each pushed about ` +
-        `${b(pct("ssp126", 1.5, 2025) + "%")}, ${b(pct("ssp245", 1.5, 2025) + "%")} and ${b(pct("ssp585", 1.5, 2025) + "%")} of the globe past 1.5°C. ` +
-        `For now, the future we pick barely shows.`,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2000, year: 2025,
+      text: () => {
+        // the three paths are within a few points of each other in 2025, so give one number (their average)
+        const avg = Math.round(d3.mean(["ssp126", "ssp245", "ssp585"], id => A.cum(id, 1.5)[2025 - FIRST]));
+        return `Every emissions path warms the planet. In 2025, all three paths have pushed about ${b(avg + "%")} of the globe past 1.5°C. ` +
+          `For now, the future we pick barely shows.`;
+      },
     },
     surprise: {
-      view: "map", scn: "ssp585", thr: 1.5, year: 2020,
-      text: () => `Some places are already there. By 2020, ${b(pct("ssp585", 1.5, 2020) + "%")} of the globe had passed 1.5°C, ` +
-        `led by the Arctic, which got there around 2018 to 2020.` +
-        (age(2020) != null && age(2020) >= 0 ? ` You were ${b(age(2020))}.` : ""),
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2025, year: 2030,
+      text: () => `Some places are already there. The Arctic passed 1.5°C around 2018 to 2020` +
+        (age(2020) != null && age(2020) >= 0 ? `, when you were ${b(age(2020))}` : ``) +
+        `. By 2030, ${b(pct("ssp585", 1.5, 2030) + "%")} of the globe has crossed it.`,
     },
     but: {
-      view: "map", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, from: 2030, year: 2060,
       text: () => {
         const a1 = age(2030), a2 = age(2060);
         return `The globe doesn’t warm evenly, and after the 2030s the paths split apart. Under high emissions, the share past 1.5°C ` +
@@ -68,61 +59,273 @@
       },
     },
     low: {
-      view: "map", scn: "ssp126", thr: 1.5, year: 2100,
-      text: () => `Now jump to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
+      view: "map", focus: "world", scn: "ssp126", thr: 1.5, from: 2060, year: 2100,
+      text: () => `Now follow the low-emissions path on to 2100. If the world cuts emissions fast, ${b(pct("ssp126", 1.5, 2100) + "%")} of the globe ends up past 1.5°C.`,
     },
     high: {
-      view: "map", scn: "ssp585", thr: 1.5, year: 2100,
+      view: "map", focus: "world", scn: "ssp585", thr: 1.5, year: 2100,
       text: () => {
         const lo = pct("ssp126", 1.5, 2100), hi = pct("ssp585", 1.5, 2100);
         return `If emissions keep climbing, it’s ${b(hi + "%")}. That gap of ${hi - lo} points is the part we still get to decide.`;
       },
     },
     place: {
-      view: "place", scn: "ssp585", thr: 2, year: 2100,
+      view: "map", scn: "ssp585", thr: 1.5, year: 2100,   // no focus: the map stays as it is (use "Your place" to zoom in)
       text: () => {
-        const { r, c } = A.state.pin, name = placeName();
-        const hi = A.placeCross("ssp585", 2, r, c), lo = A.placeCross("ssp126", 2, r, c);
+        const { r, c } = A.state.pin, name = placeName(), now = new Date().getFullYear();
+        const cross = (sc, t) => A.placeCross(sc, t, r, c);
+        // ", when you were 16" / ", when you’ll be 30" / ", 5 years before you were born"; no birth year: "" (past) or ", N years from now"
+        const ageClause = (y, past) => {
+          const a = age(y);
+          if (a == null) return past ? "" : `, ${y - now} years from now`;
+          if (a >= 0) return past ? `, when you were ${b(a)}` : `, when you’ll be ${b(a)}`;
+          return `, ${b(-a)} year${-a === 1 ? "" : "s"} before you were born`;
+        };
+        // one sentence for the low-emissions path, given the low and high crossing years.
+        // When low comes out earlier than high, say so: that is natural variation in a single run, not a payoff for emitting more.
+        const lowSentence = (l, h) => {
+          if (l == null) return `Under low emissions, it ${b("never gets there")} this century.`;
+          const gap = l - h, when = `${b(l)}${ageClause(l, l <= now)}`;
+          if (gap < 0) return `Under low emissions this one model run shows ${when}, earlier than high. That’s natural variation, not a payoff for emitting more.`;
+          if (gap === 0) return `Under low emissions it’s the same year: ${when}.`;
+          return `Under low emissions, that moves to ${when}.`;
+        };
+        const hi = cross("ssp585", 1.5), lo = cross("ssp126", 1.5);
         let s = `What you live through depends on where you stand and what we choose. `;
-        if (hi == null) s += `${cap(name)} doesn’t reach 2°C by 2100, even under high emissions.`;
-        else if (hi <= FIRST) s += `${cap(name)} was already past 2°C by 2000.`;
-        else {
-          s += `Under high emissions, ${name} crosses 2°C in ${b(hi)}`;
-          const a = age(hi);
-          s += a != null && a >= 0 ? `, when you’ll be ${b(a)}. ` : `, ${hi - 2026} years from now. `;
-          s += lo == null ? `Under low emissions, it ${b("never gets there")} this century.`
-            : `Under low emissions, that moves to ${b(lo)}.`;
+        if (hi == null) return s + `${cap(name)} doesn’t reach 1.5°C by 2100, even under high emissions.`;
+
+        if (hi > now) {
+          // 1.5°C is still ahead: compare the two paths
+          s += `Under high emissions, ${name} crosses 1.5°C in ${b(hi)}${ageClause(hi, false)}. `;
+          s += lowSentence(lo, hi);
+          return s;
         }
+
+        // 1.5°C is already behind us: say when, then climb the ladder in 0.5°C steps (never below 1.5)
+        s += hi <= FIRST && !EXACT
+          ? `${cap(name)} was already past 1.5°C by 2000. `
+          : `${cap(name)} crossed 1.5°C in ${b(hi)}${ageClause(hi, true)}. `;
+        let latest = 1.5, latestYear = hi, next = null, nextHi = null;
+        for (const t of [2, 2.5, 3].filter(t => A.D.thresholds.includes(t))) {
+          const h = cross("ssp585", t);
+          if (h != null && h <= now) { latest = t; latestYear = h; }
+          else { next = t; nextHi = h; break; }
+        }
+        if (latest > 1.5) s += `The latest line it has passed is ${b(latest + "°C")}, in ${b(latestYear)}${ageClause(latestYear, true)}. `;
+        if (next == null) return s + `It has passed every line we track.`;
+        if (nextHi == null) return s + `Even under high emissions, it doesn’t reach ${next}°C this century.`;
+        const nextLo = cross("ssp126", next);
+        s += `The next line is ${b(next + "°C")}. Under high emissions, ${name} crosses it in ${b(nextHi)}${ageClause(nextHi, false)}. `;
+        s += lowSentence(nextLo, nextHi);
         return s;
       },
     },
     explore: {
       view: null,
-      text: () => `Pick another city at the top of the page, click anywhere on the map, or use the controls above the chart to try other thresholds, then press Play or drag along the timeline to move through the years.`,
+      text: () => `Click anywhere on the map to pin a new place, or scroll back to the top to pick another city. Drag to pan, and use the + and − buttons (or Ctrl and scroll) to zoom.`,
     },
   };
 
   const steps = d3.selectAll(".story-step");
   function fillText() {
     steps.each(function () { d3.select(this).select(".txt").html(STEPS[this.dataset.step].text()); });
+    layoutTimeline();
   }
 
-  function enter({ element }) {
+  // ---- timeline: the year ruler scrolls with the story at PX_PER_YEAR px per year ----------------------
+  // A step with a year range (`from` to `year`) is exactly as tall as that range, so its box sits at its start
+  // year on the ruler and scrolling through it moves the year evenly. A box taller than its range (SURPRISE is
+  // only 5 years) nudges the next box down so they never overlap; the brackets still mark the true ranges.
+  const PX_PER_YEAR = 22;
+  const yearRuler = document.getElementById("yr");
+  const rulerOn = () => yearRuler.offsetHeight > 0;   // the ruler is hidden on phones
+  let scroller = null;
+  function layoutTimeline() {
+    let rulerTop = null, prevBottom = -Infinity;
+    steps.each(function () {
+      const s = STEPS[this.dataset.step], timed = s.from != null;
+      this.classList.toggle("timed", timed);
+      if (!timed) return;
+      this.style.height = (s.year - s.from) * PX_PER_YEAR + "px";
+      this.style.paddingTop = "0px";
+      const top = this.offsetTop;
+      if (rulerTop == null) rulerTop = top;
+      const pad = Math.max(0, Math.ceil(prevBottom + 14 - top));
+      this.style.paddingTop = pad + "px";
+      const last = this.lastElementChild;
+      prevBottom = top + last.offsetTop + last.offsetHeight;
+    });
+    yearRuler.style.top = rulerTop + "px";
+    yearRuler.style.height = (LAST - FIRST) * PX_PER_YEAR + "px";
+    if (scroller) scroller.resize();
+  }
+  addEventListener("resize", layoutTimeline);
+  document.fonts.ready.then(layoutTimeline);
+
+  // The year follows the scroll but glides toward it instead of jumping, so the map steps through every year
+  // (a wheel click is ~55 px in the story, about 3 years in the 2030-2060 and 2060-2100 steps; the scrollbar can jump further).
+  const YEAR_EASE_MS = 60;    // smaller = snappier, larger = smoother
+  let targetYear = FIRST, shownYear = FIRST, yearRaf = null, lastFrame = 0;
+  function goYear(y) {
+    targetYear = y;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      shownYear = y;
+      if (Math.round(y) !== A.state.year) A.set({ year: Math.round(y) });
+      return;
+    }
+    if (!yearRaf) { lastFrame = performance.now(); yearRaf = requestAnimationFrame(glideYear); }
+  }
+  function glideYear(now) {
+    const dt = Math.min(now - lastFrame, 100);
+    lastFrame = now;
+    shownYear += (targetYear - shownYear) * (1 - Math.exp(-dt / YEAR_EASE_MS));
+    if (Math.abs(targetYear - shownYear) < 0.02) shownYear = targetYear;
+    const y = Math.round(shownYear);
+    if (y !== A.state.year) A.set({ year: y });
+    yearRaf = shownYear === targetYear ? null : requestAnimationFrame(glideYear);
+  }
+
+  function enter({ element, direction }) {
     steps.classed("is-active", function () { return this === element; });
     const s = STEPS[element.dataset.step];
-    stopTween();
-    if (A.stopPlay) A.stopPlay();
     if (s.view) showView(s.view);
     const patch = {};
     if (s.scn) patch.scn = s.scn;
     if (s.thr != null) patch.thr = s.thr;
-    if (s.from != null) { A.set(patch); playYears(s.from, s.year); return; }
-    if (s.year != null) patch.year = s.year;
+    if (s.focus) patch.focus = s.focus;
     if (Object.keys(patch).length) A.set(patch);
+    // start of the range when scrolling down into a step, end of it when scrolling back up
+    // the year comes from the ruler (placeNowLine below); only phones, which hide the ruler, take it from the steps
+    if (s.year != null && !rulerOn()) goYear(s.from != null && direction === "down" ? s.from : s.year);
   }
 
-  scrollama().setup({ step: ".story-step", offset: matchMedia("(max-width: 860px)").matches ? 0.85 : 0.6 })
-    .onStepEnter(enter);
+  // scrolling through a step moves the year from `from` to `year`
+  function progress({ element, progress: p }) {
+    if (rulerOn()) return;     // desktop: the year is read straight from the ruler instead (see placeNowLine)
+    const s = STEPS[element.dataset.step];
+    if (s.from == null) return;
+    goYear(s.from + (s.year - s.from) * p);
+  }
+
+  const OFFSET = matchMedia("(max-width: 860px)").matches ? 0.85 : 0.5, firstStep = document.querySelector('.story-step[data-step="and"]');
+  // size the timeline before scrollama measures the steps: scrollama 3.2 drops a step's progress updates if the
+  // step's height changes after setup (the timed steps keep a fixed height after this; box nudges use padding)
+  fillText();
+  scroller = scrollama();
+  scroller.setup({ step: ".story-step", progress: true, offset: OFFSET })
+    .onStepEnter(enter).onStepProgress(progress)
+    // scrolling back above the first step (even in one jump) puts the map back at the start: year 2000, nothing highlighted
+    .onStepExit(({ direction }) => {
+      if (direction !== "up" || firstStep.getBoundingClientRect().top <= innerHeight * OFFSET) return;
+      steps.classed("is-active", false);
+      if (!rulerOn()) goYear(FIRST);
+    });
+
+  // "Scroll to see what that means" glides to the point where the map locks at the top of the screen; the story starts from there
+  document.querySelector(".start").addEventListener("click", e => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // let the browser's instant anchor jump happen
+    e.preventDefault();
+    document.getElementById("scrolly").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // ---- mouse wheel ----------------------------------------------------------------------------------
+  // Intro: one wheel click = one page. Stops: the title page, the birth-year/city page, and the point where the
+  // map locks (the start of the story). Story and below: each click moves a shorter distance and settles fast.
+  // Touch screens, the scrollbar and the keyboard are unaffected.
+  const docTop = el => el.getBoundingClientRect().top + scrollY;
+  const introStops = () => [...document.querySelectorAll(".intro-page"), document.getElementById("scrolly")].map(el => Math.round(docTop(el)));
+  let anim = null, quietUntil = 0, lastWheel = 0;
+  function glideTo(y, ms = 380) {
+    if (anim) cancelAnimationFrame(anim);
+    anim = null;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: y, behavior: "instant" });
+    const y0 = scrollY, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 3);
+    const tick = now => {
+      const p = Math.min(1, (now - t0) / ms);
+      scrollTo({ top: y0 + (y - y0) * ease(p), behavior: "instant" });
+      anim = p < 1 ? requestAnimationFrame(tick) : null;
+      if (!anim) quietUntil = performance.now() + 150;   // swallow the tail of a swipe that outlasts the glide
+    };
+    anim = requestAnimationFrame(tick);
+  }
+
+  const STORY_WHEEL = 0.33;    // after 2100 only: distance per click as a share of the browser's usual (33 px)
+  const STORY_EASE_MS = 45;    // how quickly each click settles: motion stops ~0.2 s after the last click
+  let storyPos = 0, storyTarget = 0, storyRaf = null, storyFrame = 0, snapping = false;
+  function storyGlide(now) {
+    const dt = Math.min(now - storyFrame, 50);
+    storyFrame = now;
+    storyPos += (storyTarget - storyPos) * (1 - Math.exp(-dt / STORY_EASE_MS));
+    if (Math.abs(storyTarget - storyPos) < 0.5) storyPos = storyTarget;
+    scrollTo({ top: Math.round(storyPos), behavior: "instant" });   // whole pixels, so the sticky year line never shifts by a sub-pixel
+    storyRaf = storyPos === storyTarget ? null : requestAnimationFrame(storyGlide);
+    if (!storyRaf) snapping = false;
+  }
+  // Story wheel: on the ruler (2000-2100) one notch moves YEARS_PER_NOTCH years (a trackpad: the same per ~100 px of
+  // swipe). After a short pause the page snaps to the nearest whole year (snapToYear below). The year line itself is
+  // fixed by CSS, so only the ruler, boxes, charts and map move. After 2100 a notch moves 100 x STORY_WHEEL px.
+  const YEARS_PER_NOTCH = 1;
+  function storyWheel(ev, storyTop) {
+    // start from where the page is now, also when a snap is still gliding (its target may be ahead of you,
+    // so adding a backwards notch to it could still carry the page forwards)
+    if (!storyRaf || snapping) { storyPos = storyTarget = scrollY; snapping = false; }
+    const notches = ev.deltaMode !== 0 || Math.abs(ev.deltaY) >= 50 ? Math.sign(ev.deltaY) : ev.deltaY / 100;   // mouse | trackpad
+    const origin = docTop(yearRuler) - OFFSET * innerHeight;      // scroll position where 2000 sits on the line
+    const end = origin + (LAST - FIRST) * PX_PER_YEAR;
+    let t = storyTarget;
+    if (notches > 0 ? t >= end - 0.5 : t > end + 0.5)             // after 2100: the last three boxes
+      t = notches > 0 ? t + notches * 100 * STORY_WHEEL : Math.max(end, t + notches * 100 * STORY_WHEEL);
+    else t = Math.min(end, t + notches * YEARS_PER_NOTCH * PX_PER_YEAR);   // on the ruler (stops at 2100 first)
+    const max = document.documentElement.scrollHeight - innerHeight;
+    storyTarget = Math.max(storyTop, Math.min(max, t));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: storyTarget, behavior: "instant" });
+    if (!storyRaf) { storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide); }
+  }
+
+  const SNAP_IDLE_MS = 400;    // how long the page must sit still before it snaps to a year
+  let snapTimer = null;
+  function snapToYear() {
+    if (storyRaf || anim || innerWidth <= 860) return;           // still moving, or phone layout (no ruler)
+    const origin = docTop(yearRuler) - OFFSET * innerHeight;     // scroll position where 2000 sits on the line
+    const end = origin + (LAST - FIRST) * PX_PER_YEAR, y = scrollY;
+    if (y < origin - PX_PER_YEAR / 2 || y > end + PX_PER_YEAR / 2) return;   // outside the ruler: leave it
+    // snap on in the direction the page was last moving (never back the way it came), so nothing jitters backwards;
+    // within ~1 px of a tick counts as on it
+    const k = (y - origin) / PX_PER_YEAR, kk = lastDir >= 0 ? Math.ceil(k - 0.05) : Math.floor(k + 0.05);
+    const t = Math.max(origin, Math.min(end, origin + kk * PX_PER_YEAR));
+    if (Math.abs(t - y) < 1) return;
+    storyPos = y; storyTarget = t; snapping = true;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: t, behavior: "instant" });
+    storyFrame = performance.now(); storyRaf = requestAnimationFrame(storyGlide);
+  }
+  // every scroll (wheel, scrollbar, keys) restarts the wait; the snap's own glide ends on a year, so it stops there
+  let lastY = scrollY, lastDir = 1;                // 1 = was scrolling down (later years), -1 = up
+  addEventListener("scroll", () => {
+    if (scrollY !== lastY) { lastDir = Math.sign(scrollY - lastY); lastY = scrollY; }
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(snapToYear, SNAP_IDLE_MS);
+  }, { passive: true });
+
+  let introGesture = false;
+  addEventListener("wheel", ev => {
+    if (ev.ctrlKey || ev.metaKey || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+    const now = performance.now(), gap = now - lastWheel;
+    lastWheel = now;
+    if (gap >= 200) introGesture = false;              // a pause ends a gesture
+    const s = introStops(), storyTop = s[s.length - 1], y = scrollY, down = ev.deltaY > 0;
+    ev.preventDefault();
+    if (down ? y >= storyTop - 2 : y > storyTop + 2) {
+      // story and below. The rest of a spin that just snapped onto the story start doesn't carry on into it.
+      if (anim || introGesture) return;
+      return storyWheel(ev, storyTop);
+    }
+    introGesture = true;
+    // one move per gesture: ignore the rest of a trackpad swipe or a fast wheel spin, and anything mid-glide
+    if (anim || storyRaf || now < quietUntil || gap < 200) return;
+    const target = down ? s.find(v => v > y + 2) : [...s].reverse().find(v => v < y - 2);
+    if (target != null) glideTo(target);
+  }, { passive: false });
+
   const birthIn = d3.select("#birth"), birthMsg = d3.select("#birthMsg");
   birthIn.on("input", () => {
     const raw = birthIn.property("value"), v = +raw;
@@ -136,8 +339,9 @@
 
   const city = d3.select("#city");
   city.selectAll("option").data(CITIES).join("option").attr("value", d => d[0]).text(d => d[0]);
-  city.append("option").attr("value", "me").attr("disabled", true).text("My location");
-  city.append("option").attr("value", "map").attr("disabled", true).text("Pinned on the map");
+  // hidden = not listed in the dropdown, but still shown in the closed select when that state is active
+  city.append("option").attr("value", "me").attr("disabled", true).attr("hidden", true).text("My location");
+  city.append("option").attr("value", "map").attr("disabled", true).attr("hidden", true).text("Pinned on the map");
   const ruler = document.createElement("canvas").getContext("2d");
   function fitCity() {
     const el = city.node(), cs = getComputedStyle(el);
@@ -182,12 +386,41 @@
 
   const reveal = d3.select("#reveal");
   function fillReveal() {
-    const { r, c } = A.state.pin, hi = A.placeCross("ssp585", 2, r, c);
-    const a = hi != null && hi > FIRST ? age(hi) : null;
-    if (a == null || a < 0) return reveal.classed("show", false);
-    reveal.html(`Under high emissions, you’ll be ${b(a)} when ${placeName()} crosses 2°C of warming.`).classed("show", true);
+    const { r, c } = A.state.pin, hi = A.placeCross("ssp585", 1.5, r, c);
+    if (hi == null || birth == null) return reveal.classed("show", false);
+    const now = new Date().getFullYear(), name = placeName();
+    const yrs = n => `${n} year${n === 1 ? "" : "s"}`;
+    let s;
+    if (hi <= FIRST && !EXACT) {
+      // the data starts in 2000, so the true crossing year is unknown
+      s = birth > FIRST
+        ? `${cap(name)} had already crossed 1.5°C of warming before you were born.`
+        : `${cap(name)} had already crossed 1.5°C of warming by 2000, when you were ${b(FIRST - birth)}.`;
+    } else {
+      const a = hi - birth;
+      if (a < 0) s = `${cap(name)} crossed 1.5°C of warming ${b(yrs(-a))} before you were born.`;
+      else if (a === 0) s = `${cap(name)} crossed 1.5°C of warming in the year you were born.`;
+      else if (hi <= now) s = `You were ${b(a)} when ${name} crossed 1.5°C of warming.`;
+      else s = `Under high emissions, you’ll be ${b(a)} when ${name} crosses 1.5°C of warming.`;
+    }
+    reveal.html(s).classed("show", true);
   }
 
-  showView("timeline");
+  showView("map");
+  A.set({ year: FIRST });
+  // The current-year line is placed straight from the scroll position (no easing), so once the map locks it stays
+  // fixed at the middle of the screen (the OFFSET line) while the ruler, boxes and charts move past it. Before the
+  // story it rides in on the 2000 mark; after 2100 it leaves on the 2100 mark (A.moveRuler clamps to 2000-2100).
+  // The year (map, readout, charts, dots) is read from the ruler under the line on every scroll, so it always matches
+  // the ruler: it can't get stuck if scrollama misses an update, and it is right straight after a reload.
+  function placeNowLine() {
+    if (!rulerOn()) return;
+    const yf = FIRST + (innerHeight * OFFSET - yearRuler.getBoundingClientRect().top) / PX_PER_YEAR;
+    A.moveRuler(yf);
+    goYear(Math.max(FIRST, Math.min(LAST, yf)));
+  }
+  addEventListener("scroll", placeNowLine, { passive: true });
+  addEventListener("resize", placeNowLine);
+  placeNowLine();
   fillText();
 })();
