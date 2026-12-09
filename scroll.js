@@ -370,6 +370,11 @@
     const now = performance.now(), gap = now - lastWheel;
     lastWheel = now;
     if (gap >= 200) introGesture = false;              // a pause ends a gesture
+    // A glide (intro pages, last box, takeaway) answers one move per gesture, so a trackpad swipe's momentum can't fly
+    // through several stops: the rest of the swipe is held until a 200 ms pause. A mouse-wheel notch is a deliberate
+    // move of its own, so it is never held: it works as soon as the previous glide has finished.
+    const notch = ev.deltaMode !== 0 || Math.abs(ev.deltaY) >= 50;
+    const held = !notch && introGesture && gap < 200;
     const s = introStops(), storyTop = s[s.length - 1], y = scrollY, down = ev.deltaY > 0;
     // + 4: the last box's top sits just past the year line, so it is the highlighted box from either direction
     const outroTop = Math.round(docTop(outro)), lastAt = Math.round(docTop(lastStep) - OFFSET * innerHeight) + 4;
@@ -380,7 +385,7 @@
       // First the last box lifts (about a third of the screen) to the point where the map lets go of the top of the
       // screen (the end of #scrolly reaches the bottom; style.css sizes .steps so that is a third). From there the
       // next move glides on to the takeaway, with the box, map and charts moving up together.
-      if (anim || storyRaf || now < quietUntil || (introGesture && gap < 200)) return;
+      if (anim || storyRaf || now < quietUntil || held) return;
       introGesture = true;
       const release = Math.round(docTop(scrolly) + scrolly.offsetHeight - innerHeight);
       const stops = [lastAt, Math.max(lastAt + 60, release), outroTop];
@@ -389,13 +394,14 @@
       return;
     }
     if (down ? y >= storyTop - 2 : y > storyTop + 2) {
-      // story and below. The rest of a spin that just snapped onto the story start doesn't carry on into it.
-      if (anim || introGesture) return;
+      // story and below. The rest of a trackpad swipe that just glided onto the story start (or back from the last
+      // box) doesn't carry on into it; mouse notches carry on once the glide has finished.
+      if (anim || now < quietUntil || held) return;
       return storyWheel(ev, storyTop);
     }
     introGesture = true;
-    // one move per gesture: ignore the rest of a trackpad swipe or a fast wheel spin, and anything mid-glide
-    if (anim || storyRaf || now < quietUntil || gap < 200) return;
+    // one move per trackpad gesture (see `held`), one per mouse notch; nothing mid-glide
+    if (anim || storyRaf || now < quietUntil || held) return;
     const target = down ? s.find(v => v > y + 2) : [...s].reverse().find(v => v < y - 2);
     if (target != null) glideTo(target);
   }, { passive: false });
